@@ -39,10 +39,12 @@ const BIRDS = [
  ["Phylloscopus collybita","Pouillot véloce",["véloce"],"Petit, brun olive, pattes sombres. Chant : « tsip-tsap » répété."],
  ["Fringilla coelebs","Pinson des arbres",["pinson"],"Deux barres alaires blanches. Chant en cascade avec une fioriture finale."],
  ["Turdus merula","Merle noir",["merle"],"Mâle noir à bec orange. Chant flûté et grave. Confusion : merle à plastron."],
- ["Troglodytes troglodytes","Troglodyte mignon",["troglodyte"],"Minuscule, queue dressée. Chant très puissant avec des trilles."],
+ ["Nannus troglodytes","Troglodyte mignon",["troglodyte","Troglodytes troglodytes"],"Minuscule, queue dressée. Chant très puissant avec des trilles."],
  ["Nucifraga caryocatactes","Cassenoix moucheté",["cassenoix","casse-noix"],"Brun tacheté de blanc. Cri rauque. Lié à l'arolle."],
  ["Dryocopus martius","Pic noir",[],"Grand, noir, calotte rouge. Long tambourinage et cris sonores."]
 ].map(([latin,name,alias,clue])=>({latin,name,alias,clue}));
+// Numéros d'espèce iNaturalist : la recherche par nom peut ramener d'autres animaux
+const TAXON={'Erithacus rubecula':13094,'Periparus ater':144823,'Lophophanes cristatus':144830,'Parus major':203153,'Phylloscopus collybita':117016,'Fringilla coelebs':10070,'Turdus merula':12716,'Nannus troglodytes':1720028,'Nucifraga caryocatactes':204552,'Dryocopus martius':17835};
 
 const view=document.getElementById('view');
 // Licences qui autorisent aussi un usage commercial
@@ -62,9 +64,9 @@ function btn(text,fn,cls){const b=el('button',text,cls);b.type='button';b.onclic
 
 // Sons et photos : observations iNaturalist de qualité « recherche »
 async function media(bird,kind){
-  const key='m3:'+kind+':'+bird.latin, hit=load(key,null);
+  const key='m4:'+kind+':'+bird.latin, hit=load(key,null);
   if(hit&&Date.now()-hit.t<864e5&&hit.list.length) return hit.list;
-  const q=new URLSearchParams({taxon_name:bird.latin,quality_grade:'research',per_page:'40',order_by:'votes'});
+  const q=new URLSearchParams({taxon_id:String(TAXON[bird.latin]),quality_grade:'research',per_page:'40',order_by:'votes'});
   q.set(kind==='sound'?'sounds':'photos','true');
   q.set(kind==='sound'?'sound_license':'photo_license',OK_LICENSES.join(','));
   if(kind==='photo'){q.set('term_id','1');q.set('term_value_id','2')} // adultes
