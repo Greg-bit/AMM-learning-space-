@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tri des photos</title>
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#f6f1e7">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;700&family=Fraunces:opsz,wght@9..144,400&display=swap">
+<style>
+:root{--bg:#f6f1e7;--ink:#2b2a26;--muted:#736f66;--line:#2b2a2633;--main:#4d5d43;--ok:#2f7a4a;--bad:#a8432f;--title:Fraunces,Georgia,serif;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "DM Sans",system-ui,sans-serif;text-align:center}
+main{max-width:420px;margin:0 auto;padding:30px 28px}
+h1,h2,.q{font-family:var(--title);font-weight:400;margin:0}
+h1{font-size:1.35rem;margin-bottom:12px}
+h2{font-size:2.4rem}
+.q{font-size:1.75rem;margin:6px 0}
+.card{display:flex;flex-direction:column;align-items:center;gap:12px}
+.card form{display:flex;flex-direction:column;gap:12px;width:100%}
+button,input{font:inherit;width:100%;padding:13px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);text-align:center}
+button{cursor:pointer}
+button.main{border-color:var(--main);color:var(--main);font-weight:700}
+button.ok{border:3px solid var(--ok)}
+button.bad{border:3px solid var(--bad)}
+button.play{width:96px;height:96px;border-radius:50%;border:1.5px solid var(--main);color:var(--main);font-size:30px;margin-top:10px}
+button.quiet{border:0;font-size:.85rem;color:var(--muted)}
+img{width:100%;max-height:320px;object-fit:contain;border-radius:8px}
+.muted{color:var(--muted);font-size:.8rem;margin:0}
+a{color:var(--main)}
+.ok-t{color:var(--ok);font-weight:700}.bad-t{color:var(--bad);font-weight:700}
+</style>
+<style>
+main{max-width:900px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px;margin:18px 0}
+figure{margin:0;display:flex;flex-direction:column;gap:6px}
+figure img{height:220px;background:#0001}
+.tags{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.tags button{padding:8px 2px;font-size:.85rem}
+.tags button[aria-pressed="true"]{background:var(--main);border-color:var(--main);color:var(--bg)}
+.nav{display:flex;gap:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>Tri des photos</h1>
+<p class="muted">Touche une étiquette par photo. Un deuxième toucher l’enlève. Tes choix sont gardés dans ce navigateur.</p>
+<p id="count" class="muted"></p>
+<div id="view"></div>
+</main>
+<script>
+// Critères rédigés de mémoire : à vérifier avant de partager l'appli.
+const BIRDS = [
+ ["Erithacus rubecula","Rougegorge familier",["rougegorge","rouge-gorge"],"Face et poitrine orange. Chant fin, mélancolique, aux phrases variées."],
+ ["Periparus ater","Mésange noire",[],"Tache blanche sur la nuque, pas de jaune. Liée aux conifères."],
+ ["Lophophanes cristatus","Mésange huppée",[],"Huppe pointue écaillée noir et blanc. Cri roulé."],
+ ["Parus major","Mésange charbonnière",["charbonnière"],"Ventre jaune avec une bande noire. Chant répété à deux notes."],
+ ["Phylloscopus collybita","Pouillot véloce",["véloce"],"Petit, brun olive, pattes sombres. Chant : « tsip-tsap » répété."],
+ ["Fringilla coelebs","Pinson des arbres",["pinson"],"Deux barres alaires blanches. Chant en cascade avec une fioriture finale."],
+ ["Turdus merula","Merle noir",["merle"],"Mâle noir à bec orange. Chant flûté et grave. Confusion : merle à plastron."],
+ ["Nannus troglodytes","Troglodyte mignon",["troglodyte","Troglodytes troglodytes"],"Minuscule, queue dressée. Chant très puissant avec des trilles."],
+ ["Nucifraga caryocatactes","Cassenoix moucheté",["cassenoix","casse-noix"],"Brun tacheté de blanc. Cri rauque. Lié à l'arolle."],
+ ["Dryocopus martius","Pic noir",[],"Grand, noir, calotte rouge. Long tambourinage et cris sonores."]
+].map(([latin,name,alias,clue])=>({latin,name,alias,clue}));
+// Numéros d'espèce iNaturalist : la recherche par nom peut ramener d'autres animaux
+const TAXON={'Erithacus rubecula':13094,'Periparus ater':144823,'Lophophanes cristatus':144830,'Parus major':203153,'Phylloscopus collybita':117016,'Fringilla coelebs':10070,'Turdus merula':12716,'Nannus troglodytes':1720028,'Nucifraga caryocatactes':204552,'Dryocopus martius':17835};
+
+// Licences qui autorisent aussi un usage commercial
+const OK_LICENSES=['cc0','cc-by','cc-by-sa'];
+const LICENSE_URL={'cc0':'https://creativecommons.org/publicdomain/zero/1.0/','cc-by':'https://creativecommons.org/licenses/by/4.0/','cc-by-sa':'https://creativecommons.org/licenses/by-sa/4.0/'};
+// Annotations iNaturalist : on écarte les animaux morts (17/19) et les indices comme les plumes (22 autre que 24)
+const usable=o=>!(o.annotations||[]).some(a=>(a.controlled_attribute_id===17&&a.controlled_value_id===19)||(a.controlled_attribute_id===22&&a.controlled_value_id!==24));
+function load(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
+function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
+function btn(text,fn,cls){const b=el('button',text,cls);b.type='button';b.onclick=fn;return b}
+
+// Sons et photos : observations iNaturalist de qualité « recherche »
+async function media(bird,kind){
+  const key='m4:'+kind+':'+bird.latin, hit=load(key,null);
+  if(hit&&Date.now()-hit.t<864e5&&hit.list.length) return hit.list;
+  const q=new URLSearchParams({taxon_id:String(TAXON[bird.latin]),quality_grade:'research',per_page:'40',order_by:'votes'});
+  q.set(kind==='sound'?'sounds':'photos','true');
+  q.set(kind==='sound'?'sound_license':'photo_license',OK_LICENSES.join(','));
+  if(kind==='photo'){q.set('term_id','1');q.set('term_value_id','2')} // adultes
+  const r=await fetch('https://api.inaturalist.org/v1/observations?'+q);
+  if(!r.ok) throw new Error(r.status);
+  const list=(await r.json()).results
+    .filter(o=>kind==='sound'||usable(o))
+    .flatMap(o=>(kind==='sound'?o.sounds||[]:(o.photos||[]).slice(0,1)).map(m=>({...m,page:o.uri})))
+    .filter(m=>OK_LICENSES.includes((m.license_code||'').toLowerCase()))
+    .map(m=>({url:kind==='sound'?m.file_url:(m.url||'').replace('square','medium'),credit:m.attribution||'iNaturalist',license:(m.license_code||'').toLowerCase(),page:m.page}))
+    .filter(m=>m.url);
+  save(key,{t:Date.now(),list});
+  return list;
+}
+
+function link(text,href){const a=el('a',text);a.href=href;a.target='_blank';a.rel='noopener';return a}
+function link(text,href){const a=el('a',text);a.href=href;a.target='_blank';a.rel='noopener';return a}
+function photo(url){const i=el('img');i.alt='Oiseau à reconnaître';i.src=url;return i}
+// Gros bouton rond : lecture ou pause
+let audio;
+function player(url){
+  const a=audio=new Audio(url);
+  const b=btn('▶',()=>{a.paused?a.play().catch(()=>{}):a.pause()},'play');
+  b.setAttribute('aria-label','Écouter ou mettre en pause');
+  a.onplay=()=>b.textContent='❚❚';
+  a.onpause=a.onended=()=>b.textContent='▶';
+  a.play().catch(()=>{});
+  return b;
+}
+function creditLine(item){
+  const p=el('p',item.credit+' ','muted');
+  p.append(link('Licence',LICENSE_URL[item.license]));
+  if(item.page) p.append(' · ',link('Source',item.page));
+  return p;
+}
+
+const view=document.getElementById('view');
+const TAGS=['face','profil','dos','écarter'];
+let choices=load('tri',{}), current=0, shown=12, turn=0;
+function count(){
+  const n=Object.values(choices).filter(c=>c.bird===BIRDS[current].latin&&c.tag!=='écarter').length;
+  document.getElementById('count').textContent=`${n} photo(s) gardée(s) pour cette espèce, ${Object.keys(choices).length} triée(s) au total.`;
+}
+function go(i){current=(i+BIRDS.length)%BIRDS.length;shown=12;render()}
+async function render(){
+  const mine=++turn, bird=BIRDS[current];
+  view.replaceChildren(el('h2',bird.name),el('p','Chargement…','muted'));count();
+  let list;
+  try{list=await media(bird,'photo')}catch{
+    if(mine===turn) view.replaceChildren(el('h2',bird.name),el('p','Chargement impossible.'),btn('Réessayer',render,'main'));
+    return;
+  }
+  if(mine!==turn) return;
+  const grid=el('div','','grid');
+  list.slice(0,shown).forEach(m=>{
+    const fig=el('figure'), img=photo(m.url), tags=el('div','','tags');
+    img.alt=bird.name;img.loading='lazy';
+    const buttons=TAGS.map(t=>btn(t,()=>{
+      if(choices[m.url]?.tag===t) delete choices[m.url];
+      else choices[m.url]={...m,bird:bird.latin,tag:t};
+      save('tri',choices);paint();count();
+    }));
+    const paint=()=>buttons.forEach((b,i)=>b.setAttribute('aria-pressed',choices[m.url]?.tag===TAGS[i]));
+    paint();tags.append(...buttons);fig.append(img,tags,creditLine(m));grid.append(fig);
+  });
+  const nav=el('div','','nav');
+  nav.append(btn('← Précédent',()=>go(current-1)),btn('Suivant →',()=>{go(current+1);scrollTo(0,0)},'main'));
+  view.replaceChildren(el('h2',`${bird.name}`),el('p',`Espèce ${current+1} sur ${BIRDS.length}`,'muted'),grid);
+  if(list.length>shown) view.append(btn('Voir 12 photos de plus',()=>{shown+=12;render()},'quiet'));
+  view.append(nav);
+}
+function photo(url){const i=el('img');i.src=url;return i}
+render();
+</script>
+</body>
+</html>
