@@ -31,6 +31,18 @@ img{width:100%;max-height:320px;object-fit:contain;border-radius:8px}
 .muted{color:var(--muted);font-size:.8rem;margin:0}
 a{color:var(--main)}
 .ok-t{color:var(--ok);font-weight:700}.bad-t{color:var(--bad);font-weight:700}
+/* Correction resserrée : tout tient sur un écran de téléphone */
+main:has(.done){padding-top:10px;padding-bottom:10px}
+main:has(.done) h1,main:has(.done) #install{display:none}
+.card.done{gap:6px}
+.done img{max-height:30vh}
+.done p{margin:0;line-height:1.3}
+.done .q{font-size:1.35rem;margin:0}
+.done form,.done button.choice:not(.ok):not(.bad){display:none}
+.done button.choice{padding:6px}
+.done button.next{position:sticky;bottom:8px;padding:11px;background:var(--bg)}
+.done button.report{padding:4px}
+.card.done > .q{display:none}
 </style>
 </head>
 <body>
@@ -145,7 +157,7 @@ function creditLine(item){
 }
 
 function home(){
-  audio&&audio.pause();
+  audio&&audio.pause();view.classList.remove('done');
   const now=Date.now(), due=BIRDS.filter(b=>state(b).due<=now).length;
   const known=BIRDS.filter(b=>state(b).box>=3).length;
   view.replaceChildren(
@@ -163,7 +175,7 @@ function start(kind){
 }
 
 async function next(kind){
-  audio&&audio.pause();
+  audio&&audio.pause();view.classList.remove('done');
   const bird=queue[done];
   if(!bird){
     view.replaceChildren(el('h2',`${good} / ${queue.length}`),btn('Retour',home,'main'));
@@ -190,7 +202,7 @@ function choose(bird,kind){
     buttons.forEach((b,i)=>{b.disabled=true;if(opts[i]===bird)b.classList.add('ok')});
     if(o!==bird) buttons[opts.indexOf(o)].classList.add('bad');
     answer(bird,kind,o===bird);
-  }));
+  },'choice'));
   view.append(...buttons);
 }
 
@@ -220,9 +232,10 @@ function matches(text,bird){
 }
 
 function names(bird){
-  const box=el('div'), latin=el('p',bird.latin), english=el('p',ENGLISH[bird.latin]);
+  const box=el('div'), latin=el('span',bird.latin), english=el('span',ENGLISH[bird.latin]);
   latin.style.fontStyle='italic';english.lang='en';latin.lang='la';
-  box.append(el('p',bird.name,'q'),english,latin);
+  const other=el('p');other.append(english,' · ',latin);
+  box.append(el('p',bird.name,'q'),other);
   return box;
 }
 // Signalement : le téléphone propose d'envoyer le message (rien n'est envoyé automatiquement)
@@ -244,9 +257,9 @@ function answer(bird,kind,ok){
   if(ok)good++;
   const report=view.querySelector('.report');
   view.querySelector('.stop')?.remove();
-  const nextBtn=btn('Suivant',()=>{done++;next(kind)},'main');
+  const nextBtn=btn('Suivant',()=>{done++;next(kind);scrollTo(0,0)},'main next');
   view.append(el('p',ok?'Juste':'Pas encore',ok?'ok-t':'bad-t'),names(bird),el('p',bird.clue),nextBtn,report);
-  nextBtn.scrollIntoView({block:'nearest'});
+  view.classList.add('done');scrollTo(0,0);
 }
 
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
