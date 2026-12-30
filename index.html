@@ -32,6 +32,23 @@ img{width:100%;max-height:320px;object-fit:contain;border-radius:8px}
 .muted{color:var(--muted);font-size:.8rem;margin:0}
 a{color:var(--main)}
 .ok-t{color:var(--ok);font-weight:700}.bad-t{color:var(--bad);font-weight:700}
+small{display:block;font-size:.75rem;font-weight:400;color:var(--muted);margin-top:2px}
+#view>img{max-height:32vh}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+.list{display:flex;flex-direction:column;gap:8px;width:100%}
+.tile{min-width:0;border:3px solid transparent;border-radius:10px}
+.tile.ok{border-color:var(--ok)}.tile.bad{border-color:var(--bad)}
+button.pic{padding:0;border:0;display:block}
+button.pic img{height:20vh;display:block}
+.row{display:flex;gap:8px}
+button.play.small{width:96px;height:46px;border-radius:24px;font-size:1rem;margin:0;flex:none}
+.muted.tiny{font-size:.62rem;line-height:1.2;overflow-wrap:anywhere}
+button.choice{padding:10px 6px}
+.tname{margin:0;font-size:.8rem;font-weight:700}
+.tname:empty{display:none}
+.done .grid{gap:4px}.done button.pic img{height:13vh}
+.done .list{gap:2px}.done .list button.play.small{height:34px}.done .list button.pick{padding:4px}
+.card.done > .ask,.card.done > .ask + p{display:none}
 /* Correction resserrée : tout tient sur un écran de téléphone */
 main:has(.done){padding-top:10px;padding-bottom:10px}
 main:has(.done) h1,main:has(.done) #install{display:none}
@@ -120,7 +137,6 @@ let progress=load('progress',{}), queue=[], done=0, good=0;
 
 function load(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
-const state=b=>progress[b.latin]||{box:0,due:0};
 const shuffle=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(p=>p[1]);
 function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
 function btn(text,fn,cls){const b=el('button',text,cls);b.type='button';b.onclick=fn;return b}
@@ -171,15 +187,15 @@ async function media(bird,kind){
 
 function link(text,href){const a=el('a',text);a.href=href;a.target='_blank';a.rel='noopener';return a}
 function photo(url){const i=el('img');i.alt='Oiseau à reconnaître';i.src=url;return i}
-// Gros bouton rond : lecture ou pause
+// Bouton rond : lecture ou pause ; un seul son à la fois
 let audio;
-function player(url){
-  const a=audio=new Audio(url);
-  const b=btn('▶',()=>{a.paused?a.play().catch(()=>{}):a.pause()},'play');
-  b.setAttribute('aria-label','Écouter ou mettre en pause');
-  a.onplay=()=>b.textContent='❚❚';
-  a.onpause=a.onended=()=>b.textContent='▶';
-  a.play().catch(()=>{});
+function player(url,auto,label){
+  const a=new Audio(url), idle=label?'▶ '+label:'▶';
+  const b=btn(idle,()=>{if(a.paused){audio&&audio!==a&&audio.pause();audio=a;a.play().catch(()=>{})}else a.pause()},label?'play small':'play');
+  b.setAttribute('aria-label',label?`Écouter le chant ${label}`:'Écouter ou mettre en pause');
+  a.onplay=()=>b.textContent=label?'❚❚ '+label:'❚❚';
+  a.onpause=a.onended=()=>b.textContent=idle;
+  if(auto){audio=a;a.play().catch(()=>{})}
   return b;
 }
 function creditLine(item){
@@ -189,15 +205,22 @@ function creditLine(item){
   return p;
 }
 
-// Étoiles de maîtrise (0 à 4). Une erreur n'en retire pas.
-const stars=b=>state(b).stars??Math.min(state(b).box,4);
+// Étoiles : une par type d'exercice, séparément pour la photo et le chant.
+// 1re étoile : 1 bonne réponse. Ensuite : 2 bonnes réponses, sur deux jours différents.
+// Une erreur remet le compteur en cours à zéro, sans retirer d'étoile.
+const KINDS={photo:'Photo',sound:'Chant'};
+// ancienne progression (une seule série d'étoiles) : elle devient celle de la photo
+for(const k in progress){const p=progress[k];if(p&&p.box!==undefined) progress[k]={photo:{box:p.box,due:p.due,stars:p.stars??Math.min(p.box,4),hits:0}}}
+const state=(b,kind)=>({box:0,due:0,stars:0,hits:0,day:'',...(progress[b.latin]||{})[kind]});
+const stars=(b,kind)=>state(b,kind).stars;
 const starText=n=>'★'.repeat(n)+'☆'.repeat(4-n);
+const today=()=>new Date().toDateString();
+const sum=(l,kind)=>`★ ${l.reduce((n,b)=>n+stars(b,kind),0)} / ${l.length*4}`;
 const PER_LEVEL=10;
 const LEVELS=Array.from({length:Math.ceil(BIRDS.length/PER_LEVEL)},(_,i)=>BIRDS.slice(i*PER_LEVEL,(i+1)*PER_LEVEL));
-// Niveau conseillé : le premier où moins de 8 oiseaux sur 10 ont 2 étoiles
-const advised=()=>{const i=LEVELS.findIndex(l=>l.filter(b=>stars(b)>=2).length<l.length*.8);return i<0?LEVELS.length-1:i};
-const total=l=>`★ ${l.reduce((n,b)=>n+stars(b),0)} / ${l.length*4}`;
-// Espèces qu'on peut confondre (choix de Claude, à corriger au besoin)
+// Niveau conseillé : le premier où moins de 8 oiseaux sur 10 ont 2 étoiles photo
+const advised=()=>{const i=LEVELS.findIndex(l=>l.filter(b=>stars(b,'photo')>=2).length<l.length*.8);return i<0?LEVELS.length-1:i};
+// Espèces qu'on peut confondre à la vue (choix de Claude, à corriger au besoin)
 const ALIKE=[
  ['Periparus ater','Lophophanes cristatus','Parus major','Cyanistes caeruleus','Sitta europaea'],
  ['Turdus merula','Corvus corone','Dryocopus martius','Phoenicurus ochruros','Nucifraga caryocatactes'],
@@ -215,32 +238,85 @@ const ALIKE=[
  ['Regulus regulus','Phylloscopus collybita','Certhia brachydactyla','Aegithalos caudatus','Nannus troglodytes'],
  ['Phoenicurus phoenicurus','Phoenicurus ochruros','Saxicola rubicola','Erithacus rubecula']
 ];
-// Vues demandées selon les étoiles : profil, puis face, puis profil ou face, puis dos
-const VIEWS=[['profil'],['face'],['profil','face'],['dos'],['dos']];
+// Espèces dont les voix peuvent se confondre (de mémoire, à vérifier)
+const ALIKE_SOUND=[
+ ['Turdus philomelos','Turdus viscivorus','Turdus merula','Turdus pilaris','Erithacus rubecula','Sylvia atricapilla'],
+ ['Parus major','Periparus ater','Cyanistes caeruleus','Lophophanes cristatus','Sitta europaea','Phylloscopus collybita'],
+ ['Fringilla coelebs','Carduelis carduelis','Chloris chloris','Linaria cannabina','Pyrrhula pyrrhula','Emberiza citrinella','Alauda arvensis'],
+ ['Phoenicurus ochruros','Phoenicurus phoenicurus','Saxicola rubicola','Prunella modularis','Nannus troglodytes','Erithacus rubecula'],
+ ['Corvus corone','Corvus frugilegus','Coloeus monedula','Pica pica','Garrulus glandarius','Nucifraga caryocatactes'],
+ ['Regulus regulus','Certhia brachydactyla','Aegithalos caudatus'],
+ ['Passer domesticus','Passer montanus','Sturnus vulgaris'],
+ ['Hirundo rustica','Delichon urbicum','Motacilla alba'],
+ ['Columba palumbus','Streptopelia decaocto'],
+ ['Dendrocopos major','Dryocopus martius'],
+ ['Fulica atra','Gallinula chloropus','Anas platyrhynchos','Ardea cinerea','Phasianus colchicus'],
+ ['Buteo buteo','Falco tinnunculus']
+];
+// Vue demandée pour la photo selon les étoiles déjà gagnées
+const VIEWS=[['profil'],['profil','face'],['face','profil'],['dos'],['dos']];
 
 function home(){
   turn++;back.hidden=true;audio&&audio.pause();view.classList.remove('done');
-  const now=Date.now(), due=BIRDS.filter(b=>state(b).due<=now).length, tip=advised();
+  const now=Date.now(), tip=advised();
+  const due=BIRDS.filter(b=>state(b,'photo').due<=now||state(b,'sound').due<=now).length;
   view.replaceChildren(
-    el('p',`${total(BIRDS)} · ${due} espèce(s) à revoir`),
-    ...LEVELS.map((l,i)=>btn(`Niveau ${i+1} · ${total(l)}${i===tip?' · conseillé':''}`,()=>level(i),i===tip?'main':'')));
+    el('p',`Photo ${sum(BIRDS,'photo')} · Chant ${sum(BIRDS,'sound')}`),
+    el('p',`${due} espèce(s) à revoir`,'muted'),
+    ...LEVELS.map((l,i)=>{
+      const b=btn(`Niveau ${i+1}${i===tip?' · conseillé':''}`,()=>level(i),i===tip?'main':'');
+      b.append(el('small',`Photo ${sum(l,'photo')} · Chant ${sum(l,'sound')}`));
+      return b;
+    }));
 }
 
 function level(i){
-  back.hidden=false;view.classList.remove('done');
+  turn++;back.hidden=false;audio&&audio.pause();view.classList.remove('done');
   view.replaceChildren(
     el('h2',`Niveau ${i+1}`),
-    el('p',`${LEVELS[i].length} oiseaux · ${total(LEVELS[i])}`),
-    btn('Réviser par la photo',()=>start('photo',i),'main'),
-    btn('Réviser par le son',()=>start('sound',i),'main'),
-    el('p','Étoiles 1 et 2 : tu choisis. Étoiles 3 et 4 : tu écris.','muted'));
+    el('p',`${LEVELS[i].length} oiseaux`),
+    btn(`Réviser par la photo · ${sum(LEVELS[i],'photo')}`,()=>start('photo',i),'main'),
+    btn(`Réviser par le chant · ${sum(LEVELS[i],'sound')}`,()=>start('sound',i),'main'),
+    el('p','1re étoile : 1 bonne réponse. Étoiles suivantes : 2 bonnes réponses, sur deux jours différents. Une erreur ne retire aucune étoile.','muted'));
 }
 
 function start(kind,i){
   const now=Date.now(), birds=LEVELS[i];
-  const due=shuffle(birds.filter(b=>state(b).due<=now));
-  const rest=birds.filter(b=>state(b).due>now).sort((a,b)=>state(a).due-state(b).due);
+  const due=shuffle(birds.filter(b=>state(b,kind).due<=now));
+  const rest=birds.filter(b=>state(b,kind).due>now).sort((a,b)=>state(a,kind).due-state(b,kind).due);
   queue=due.concat(rest); done=0; good=0; next(kind);
+}
+
+// Les espèces ressemblantes d'abord, puis les autres
+function others(bird,kind,n,close){
+  const groups=kind==='sound'?ALIKE_SOUND:ALIKE;
+  const near=b=>groups.some(g=>g.includes(bird.latin)&&g.includes(b.latin));
+  const list=shuffle(BIRDS.filter(b=>b!==bird));
+  if(close) list.sort((a,b)=>near(b)-near(a));
+  return list.slice(0,n);
+}
+async function pickItem(bird,kind,views,fresh){
+  try{
+    let list=await media(bird,kind);
+    if(views){const seen=list.filter(m=>views.includes(m.view));if(seen.length) list=seen}
+    if(fresh){const heard=load('heard',{})[bird.latin]||[];const unheard=list.filter(m=>!heard.includes(m.url));if(unheard.length) list=unheard}
+    return list[Math.floor(Math.random()*list.length)];
+  }catch{}
+}
+function remember(bird,item){
+  const heard=load('heard',{}), l=heard[bird.latin]||[];
+  if(!l.includes(item.url)) heard[bird.latin]=l.concat(item.url);
+  save('heard',heard);
+}
+// Exercice selon les étoiles déjà gagnées (0 à 4)
+function exercise(bird,kind){
+  const s=state(bird,kind);
+  if(s.stars===0) return 'names';   // 1 média, 4 noms
+  if(s.stars===1) return 'media';   // 1 nom, 4 médias
+  if(s.stars===2||kind==='photo') return 'write';
+  // 4e étoile du chant : un enregistrement nouveau, puis un duel
+  if(s.stars===3) return s.hits?'duel':'fresh';
+  return Math.random()<.5?'duel':'fresh';
 }
 
 async function next(kind){
@@ -248,40 +324,102 @@ async function next(kind){
   const bird=queue[done];
   back.hidden=!bird;
   if(!bird){
-    view.replaceChildren(el('h2',`${good} / ${queue.length}`),el('p',total(queue)),btn('Retour aux niveaux',home,'main'));
+    view.replaceChildren(el('h2',`${good} / ${queue.length}`),el('p',`${KINDS[kind]} ${sum(queue,kind)}`),btn('Retour aux niveaux',home,'main'));
     return;
   }
   view.replaceChildren(el('p','Chargement…','muted'));
-  let item;
-  try{
-    let list=await media(bird,kind);
-    if(kind==='photo'){const seen=list.filter(m=>VIEWS[stars(bird)].includes(m.view));if(seen.length) list=seen}
-    item=list[Math.floor(Math.random()*list.length)];
-  }catch{}
+  const ex=exercise(bird,kind), n=stars(bird,kind);
+  const views=kind==='photo'?VIEWS[n]:null;
+  let choices;
+  if(ex==='media'||ex==='duel'){
+    const size=ex==='duel'?2:4;
+    // quelques espèces en réserve si un média manque
+    const pool=[bird,...others(bird,kind,size+3,true)];
+    const got=await Promise.all(pool.map(async b=>({bird:b,item:await pickItem(b,kind,views)})));
+    choices=got[0].item?shuffle(got.filter(c=>c.item).slice(0,size)):[];
+    if(choices.length<size) choices=null;
+  }else{
+    const item=await pickItem(bird,kind,views,ex==='fresh');
+    if(item) choices=[{bird,item}];
+  }
   if(mine!==turn) return;
-  if(!item){
+  if(!choices){
     view.replaceChildren(el('p','Impossible de charger ce média (réseau ou source indisponible).'),
       btn('Passer',()=>{queue.splice(done,1);next(kind)},'main'));
     return;
   }
-  view.replaceChildren(el('p',`${done+1} / ${queue.length} · ${starText(stars(bird))}`,'muted'),
-    kind==='sound'?player(item.url):photo(item.url),
-    el('p',kind==='sound'?'Qui chante ?':'Qui est-ce ?','q'),creditLine(item));
-  if(stars(bird)<2) choose(bird,kind); else write(bird,kind);
-  view.append(reportButton(bird,kind,item));
+  view.replaceChildren(el('p',`${done+1} / ${queue.length} · ${KINDS[kind]} ${starText(n)}`,'muted'));
+  if(kind==='sound') choices.forEach(c=>remember(c.bird,c.item));
+  if(ex==='media') pickMedia(bird,kind,choices);
+  else if(ex==='duel') duel(bird,kind,choices);
+  else{
+    const item=choices[0].item;
+    view.append(kind==='sound'?player(item.url,true):photo(item.url),
+      el('p',kind==='sound'?(ex==='fresh'?'Nouvel enregistrement : qui est-ce ?':'Qui chante ?'):'Qui est-ce ?','q'),creditLine(item));
+    if(ex==='names') chooseName(bird,kind); else write(bird,kind);
+  }
+  view.append(reportButton(bird,kind,choices));
 }
 
-function choose(bird,kind){
-  const near=b=>ALIKE.some(g=>g.includes(bird.latin)&&g.includes(b.latin));
-  const others=shuffle(BIRDS.filter(b=>b!==bird));
-  if(stars(bird)===1) others.sort((a,b)=>near(b)-near(a));
-  const opts=shuffle([bird,...others.slice(0,3)]);
+// 1 média, 4 noms
+function chooseName(bird,kind){
+  const opts=shuffle([bird,...others(bird,kind,3,false)]);
   const buttons=opts.map(o=>btn(o.name,()=>{
     buttons.forEach((b,i)=>{b.disabled=true;if(opts[i]===bird)b.classList.add('ok')});
     if(o!==bird) buttons[opts.indexOf(o)].classList.add('bad');
     answer(bird,kind,o===bird);
   },'choice'));
-  view.append(...buttons);
+  const box=el('div',null,'grid');box.append(...buttons);view.append(box);
+}
+function shortCredit(item){
+  const p=el('p',null,'muted tiny');
+  p.append(item.credit.replace(/,? (some|no) rights reserved.*$/i,'')+' · ',link(item.license.toUpperCase(),LICENSE_URL[item.license]));
+  if(item.page) p.append(' · ',link('Source',item.page));
+  return p;
+}
+// Montre le résultat sur 4 (ou 2) propositions
+function settle(bird,kind,choices,tiles,chosen){
+  tiles.forEach((t,i)=>{
+    t.button.disabled=true;
+    if(choices[i].bird===bird) t.box.classList.add('ok');
+    else if(i===chosen) t.box.classList.add('bad');
+    t.name.textContent=choices[i].bird.name;
+  });
+  answer(bird,kind,choices[chosen].bird===bird);
+}
+// 1 nom, 4 médias
+function pickMedia(bird,kind,choices){
+  const tiles=choices.map((c,i)=>{
+    const box=el('div',null,'tile'), name=el('p',null,'tname');
+    let button;
+    if(kind==='photo'){
+      button=btn('',()=>settle(bird,kind,choices,tiles,i),'pic');
+      const img=photo(c.item.url);img.alt='Photo '+(i+1);
+      button.append(img);box.append(button,name,shortCredit(c.item));
+    }else{
+      button=btn('Choisir',()=>settle(bird,kind,choices,tiles,i),'pick');
+      const row=el('div',null,'row');
+      row.append(player(c.item.url,false,i+1),button);
+      box.append(row,name,shortCredit(c.item));
+    }
+    return {box,button,name};
+  });
+  const grid=el('div',null,kind==='photo'?'grid':'list');
+  grid.append(...tiles.map(t=>t.box));
+  view.append(el('p',bird.name,'q ask'),el('p',kind==='photo'?'Touche la bonne photo.':'Quel est son chant ?','muted'),grid);
+}
+// Duel : deux voix proches, laquelle est la bonne ?
+function duel(bird,kind,choices){
+  const other=choices.find(c=>c.bird!==bird).bird;
+  const tiles=choices.map((c,i)=>{
+    const box=el('div',null,'tile'), name=el('p',null,'tname'), row=el('div',null,'row');
+    const button=btn('Ce chant',()=>settle(bird,kind,choices,tiles,i),'pick');
+    row.append(player(c.item.url,false,i+1),button);
+    box.append(row,name,shortCredit(c.item));
+    return {box,button,name};
+  });
+  const list=el('div',null,'list');list.append(...tiles.map(t=>t.box));
+  view.append(el('p',`Duel : lequel est « ${bird.name} » ?`,'q ask'),el('p',`L’autre est : ${other.name}.`,'muted'),list);
 }
 
 function write(bird,kind){
@@ -317,10 +455,11 @@ function names(bird){
   return box;
 }
 // Signalement : le téléphone propose d'envoyer le message (rien n'est envoyé automatiquement)
-function reportButton(bird,kind,item){
+function reportButton(bird,kind,choices){
   const what=kind==='sound'?'Son':'Photo';
   const b=btn(`${what} ambigu${kind==='sound'?'':'ë'} ou erreur ?`,async()=>{
-    const text=`AMM learning space, à vérifier\n${what} : ${bird.name} (${bird.latin})\n${item.page||item.url}\nFichier : ${item.url}\nProblème : `;
+    const files=choices.map(c=>`${c.bird.name} : ${c.item.page||c.item.url}\nFichier : ${c.item.url}`).join('\n');
+    const text=`AMM learning space, à vérifier\n${what}, question sur : ${bird.name} (${bird.latin})\n${files}\nProblème : `;
     try{
       if(navigator.share) await navigator.share({text});
       else{await navigator.clipboard.writeText(text);b.textContent='Message copié : envoie-le à Grégoire'}
@@ -329,13 +468,23 @@ function reportButton(bird,kind,item){
   return b;
 }
 function answer(bird,kind,ok){
-  const box=ok?Math.min(state(bird).box+1,5):0;
-  const days=[0,1,3,7,14,30][box];
-  progress[bird.latin]={box,due:Date.now()+days*864e5,stars:Math.min(stars(bird)+(ok?1:0),4)};save('progress',progress);
+  audio&&audio.pause();
+  const s=state(bird,kind), had=s.stars;
+  s.box=ok?Math.min(s.box+1,5):0;
+  s.due=Date.now()+[0,1,3,7,14,30][s.box]*864e5;
+  if(!ok) s.hits=0;
+  else if(s.stars===0){s.stars=1;s.hits=0}
+  else if(s.stars<4){
+    if(!s.hits){s.hits=1;s.day=today()}
+    else if(s.day!==today()){s.stars++;s.hits=0}
+  }
+  (progress[bird.latin]||={})[kind]=s;save('progress',progress);
   if(ok)good++;
+  let verdict=`${ok?'Juste':'Pas encore'} ${starText(s.stars)}`;
+  if(ok&&s.stars===had&&had<4) verdict+=' · encore 1 un autre jour';
   const report=view.querySelector('.report');
   const nextBtn=btn('Suivant',()=>{done++;next(kind);scrollTo(0,0)},'main next');
-  view.append(el('p',`${ok?'Juste':'Pas encore'} ${starText(stars(bird))}`,ok?'ok-t':'bad-t'),names(bird),el('p',bird.clue),nextBtn,report);
+  view.append(el('p',verdict,ok?'ok-t':'bad-t'),names(bird),el('p',bird.clue),nextBtn,report);
   view.classList.add('done');scrollTo(0,0);
 }
 
