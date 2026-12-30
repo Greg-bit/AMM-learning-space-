@@ -13,11 +13,12 @@
 :root{--bg:#f6f1e7;--ink:#2b2a26;--muted:#736f66;--line:#2b2a2633;--main:#4d5d43;--ok:#2f7a4a;--bad:#a8432f;--title:Fraunces,Georgia,serif;color-scheme:light}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "DM Sans",system-ui,sans-serif;text-align:center}
-main{max-width:420px;margin:0 auto;padding:30px 28px}
+main{position:relative;max-width:420px;margin:0 auto;padding:30px 28px}
 h1,h2,.q{font-family:var(--title);font-weight:400;margin:0}
 h1{font-size:1.35rem;margin-bottom:12px}
 h2{font-size:2.4rem}
 .q{font-size:1.75rem;margin:6px 0}
+#back{position:absolute;top:2px;left:10px;width:auto;border:0;padding:5px 8px;font-size:.9rem;color:var(--main)}
 .card{display:flex;flex-direction:column;align-items:center;gap:12px}
 .card form{display:flex;flex-direction:column;gap:12px;width:100%}
 button,input{font:inherit;width:100%;padding:13px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);text-align:center}
@@ -46,7 +47,7 @@ main:has(.done) h1,main:has(.done) #install{display:none}
 </style>
 </head>
 <body>
-<main><h1>AMM learning space</h1><button id="install" class="quiet" type="button" hidden style="margin-bottom:8px">Installer l’application</button><div id="view" class="card" aria-live="polite"></div></main>
+<main><button id="back" type="button" hidden>‹ Niveaux</button><h1>AMM learning space</h1><button id="install" class="quiet" type="button" hidden style="margin-bottom:8px">Installer l’application</button><div id="view" class="card" aria-live="polite"></div></main>
 <script src="photos.js"></script>
 <script>
 // Critères rédigés de mémoire : à vérifier avant de partager l'appli.
@@ -64,19 +65,51 @@ const BIRDS = [
  ["Pica pica", "Pie bavarde", ["pie"], "Noir et blanc, longue queue à reflets verts. Jacassement sec."],
  ["Garrulus glandarius", "Geai des chênes", ["geai"], "Brun rosé, petites plumes bleues barrées à l'aile. Cri rauque."],
  ["Cyanistes caeruleus", "Mésange bleue", [], "Calotte et ailes bleues, ventre jaune."],
- ["Passer domesticus", "Moineau domestique", ["moineau"], "Mâle : calotte grise et bavette noire. Femelle brun terne."],
+ ["Passer domesticus", "Moineau domestique", [], "Mâle : calotte grise et bavette noire. Femelle brun terne."],
  ["Sylvia atricapilla", "Fauvette à tête noire", ["fauvette"], "Gris ; calotte noire chez le mâle, rousse chez la femelle. Chant flûté."],
- ["Turdus philomelos", "Grive musicienne", ["grive"], "Dos brun, poitrine tachetée. Chant aux motifs répétés."],
+ ["Turdus philomelos", "Grive musicienne", [], "Dos brun, poitrine tachetée. Chant aux motifs répétés."],
  ["Sitta europaea", "Sittelle torchepot", ["sittelle"], "Dos bleu-gris, bandeau noir sur l'œil. Descend les troncs tête en bas."],
  ["Dendrocopos major", "Pic épeiche", ["épeiche"], "Noir et blanc, dessous de la queue rouge. Tambourinage très bref."],
  ["Phoenicurus ochruros", "Rougequeue noir", ["rouge-queue noir"], "Sombre ou gris brun, queue rousse qui tremble. Fréquent sur les toits."],
- ["Corvus corone", "Corneille noire", ["corneille"], "Entièrement noire, bec fort. Croassement répété."]
+ ["Corvus corone", "Corneille noire", ["corneille"], "Entièrement noire, bec fort. Croassement répété."],
+ ["Columba palumbus", "Pigeon ramier", ["ramier"], "Gros pigeon ; tache blanche sur le côté du cou et barre blanche sur l'aile."],
+ ["Sturnus vulgaris", "Étourneau sansonnet", ["étourneau"], "Noir à reflets verts et violets, queue courte. Imite d'autres oiseaux."],
+ ["Carduelis carduelis", "Chardonneret élégant", ["chardonneret"], "Face rouge, large barre jaune sur l'aile."],
+ ["Chloris chloris", "Verdier d'Europe", ["verdier"], "Vert olive, bec épais et clair, jaune à l'aile et à la queue."],
+ ["Motacilla alba", "Bergeronnette grise", ["bergeronnette"], "Grise, noire et blanche ; longue queue qui hoche sans cesse."],
+ ["Anas platyrhynchos", "Canard colvert", ["colvert"], "Mâle : tête verte, bec jaune. Femelle : brune tachetée, miroir bleu à l'aile."],
+ ["Hirundo rustica", "Hirondelle rustique", [], "Gorge rouge brique, très longs filets à la queue."],
+ ["Aegithalos caudatus", "Orite à longue queue", ["orite", "mésange à longue queue"], "Petite boule blanche, noire et rosée, queue plus longue que le corps."],
+ ["Regulus regulus", "Roitelet huppé", ["roitelet"], "Minuscule, verdâtre, bande jaune bordée de noir sur la tête. Cri très aigu."],
+ ["Prunella modularis", "Accenteur mouchet", ["accenteur"], "Brun rayé, tête et poitrine gris ardoise, bec fin."],
+ ["Passer montanus", "Moineau friquet", ["friquet"], "Calotte brun marron, tache noire sur la joue blanche."],
+ ["Streptopelia decaocto", "Tourterelle turque", ["tourterelle"], "Beige clair, fin collier noir sur la nuque."],
+ ["Delichon urbicum", "Hirondelle de fenêtre", [], "Croupion blanc, dessous blanc, queue courte et fourchue."],
+ ["Coloeus monedula", "Choucas des tours", ["choucas"], "Petit corvidé noir, nuque grise, œil clair."],
+ ["Corvus frugilegus", "Corbeau freux", ["freux", "corbeau"], "Noir ; chez l'adulte, base du bec nue et blanchâtre."],
+ ["Certhia brachydactyla", "Grimpereau des jardins", ["grimpereau"], "Brun tacheté, bec fin arqué. Monte les troncs en spirale."],
+ ["Emberiza citrinella", "Bruant jaune", ["bruant"], "Tête et ventre jaunes, croupion roux."],
+ ["Linaria cannabina", "Linotte mélodieuse", ["linotte"], "Dos brun ; mâle avec front et poitrine rouges au printemps."],
+ ["Pyrrhula pyrrhula", "Bouvreuil pivoine", ["bouvreuil"], "Calotte noire, bec épais ; mâle rouge vif dessous, femelle beige."],
+ ["Alauda arvensis", "Alouette des champs", ["alouette"], "Brune rayée, petite huppe. Chante longuement en vol, très haut."],
+ ["Buteo buteo", "Buse variable", ["buse"], "Rapace trapu, ailes larges, queue courte et barrée. Plumage très variable."],
+ ["Falco tinnunculus", "Faucon crécerelle", ["crécerelle"], "Petit faucon roux tacheté, fait du vol sur place."],
+ ["Ardea cinerea", "Héron cendré", ["héron"], "Grand, gris, long cou et long bec ; bande noire au-dessus de l'œil."],
+ ["Fulica atra", "Foulque macroule", ["foulque"], "Noire, bec et plaque frontale blancs."],
+ ["Gallinula chloropus", "Gallinule poule-d'eau", ["gallinule", "poule d'eau"], "Bec rouge à pointe jaune, trait blanc sur les flancs."],
+ ["Phasianus colchicus", "Faisan de Colchide", ["faisan"], "Longue queue ; mâle cuivré à tête verte et face rouge."],
+ ["Turdus pilaris", "Grive litorne", ["litorne"], "Tête et croupion gris, dos marron, poitrine tachetée."],
+ ["Turdus viscivorus", "Grive draine", ["draine"], "Grande grive gris-brun, grosses taches rondes sur le ventre."],
+ ["Phoenicurus phoenicurus", "Rougequeue à front blanc", ["rouge-queue à front blanc"], "Mâle : front blanc, gorge noire, poitrine orange. Queue rousse."],
+ ["Saxicola rubicola", "Tarier pâtre", ["tarier", "traquet pâtre"], "Mâle : tête noire, demi-collier blanc, poitrine orangée."]
 ].map(([latin,name,alias,clue])=>({latin,name,alias,clue}));
-const ENGLISH={'Erithacus rubecula':'European Robin','Periparus ater':'Coal Tit','Lophophanes cristatus':'Crested Tit','Parus major':'Great Tit','Phylloscopus collybita':'Common Chiffchaff','Fringilla coelebs':'Common Chaffinch','Turdus merula':'Common Blackbird','Nannus troglodytes':'Eurasian Wren','Nucifraga caryocatactes':'Northern Nutcracker','Dryocopus martius':'Black Woodpecker','Pica pica':'Eurasian Magpie','Garrulus glandarius':'Eurasian Jay','Cyanistes caeruleus':'Eurasian Blue Tit','Passer domesticus':'House Sparrow','Sylvia atricapilla':'Eurasian Blackcap','Turdus philomelos':'Song Thrush','Sitta europaea':'Eurasian Nuthatch','Dendrocopos major':'Great Spotted Woodpecker','Phoenicurus ochruros':'Black Redstart','Corvus corone':'Carrion Crow'};
+const ENGLISH={'Erithacus rubecula':'European Robin','Periparus ater':'Coal Tit','Lophophanes cristatus':'Crested Tit','Parus major':'Great Tit','Phylloscopus collybita':'Common Chiffchaff','Fringilla coelebs':'Common Chaffinch','Turdus merula':'Common Blackbird','Nannus troglodytes':'Eurasian Wren','Nucifraga caryocatactes':'Northern Nutcracker','Dryocopus martius':'Black Woodpecker','Pica pica':'Eurasian Magpie','Garrulus glandarius':'Eurasian Jay','Cyanistes caeruleus':'Eurasian Blue Tit','Passer domesticus':'House Sparrow','Sylvia atricapilla':'Eurasian Blackcap','Turdus philomelos':'Song Thrush','Sitta europaea':'Eurasian Nuthatch','Dendrocopos major':'Great Spotted Woodpecker','Phoenicurus ochruros':'Black Redstart','Corvus corone':'Carrion Crow',"Columba palumbus":"Common Wood-Pigeon","Sturnus vulgaris":"European Starling","Carduelis carduelis":"European Goldfinch","Chloris chloris":"European Greenfinch","Motacilla alba":"White Wagtail","Anas platyrhynchos":"Mallard","Hirundo rustica":"Barn Swallow","Aegithalos caudatus":"Long-tailed Tit","Regulus regulus":"Goldcrest","Prunella modularis":"Dunnock","Passer montanus":"Eurasian Tree Sparrow","Streptopelia decaocto":"Eurasian Collared-Dove","Delichon urbicum":"Western House Martin","Coloeus monedula":"Eurasian Jackdaw","Corvus frugilegus":"Rook","Certhia brachydactyla":"Short-toed Treecreeper","Emberiza citrinella":"Yellowhammer","Linaria cannabina":"Eurasian Linnet","Pyrrhula pyrrhula":"Eurasian Bullfinch","Alauda arvensis":"Eurasian Skylark","Buteo buteo":"Common Buzzard","Falco tinnunculus":"Eurasian Kestrel","Ardea cinerea":"Grey Heron","Fulica atra":"Eurasian Coot","Gallinula chloropus":"Common Moorhen","Phasianus colchicus":"Common Pheasant","Turdus pilaris":"Fieldfare","Turdus viscivorus":"Mistle Thrush","Phoenicurus phoenicurus":"Common Redstart","Saxicola rubicola":"European Stonechat"};
 // Numéros d'espèce iNaturalist : la recherche par nom peut ramener d'autres animaux
-const TAXON={'Erithacus rubecula':13094,'Periparus ater':144823,'Lophophanes cristatus':144830,'Parus major':203153,'Phylloscopus collybita':117016,'Fringilla coelebs':10070,'Turdus merula':12716,'Nannus troglodytes':1720028,'Nucifraga caryocatactes':204552,'Dryocopus martius':17835,'Pica pica':891696,'Garrulus glandarius':8088,'Cyanistes caeruleus':144849,'Passer domesticus':13858,'Sylvia atricapilla':15282,'Turdus philomelos':12748,'Sitta europaea':14824,'Dendrocopos major':17871,'Phoenicurus ochruros':13000,'Corvus corone':204496};
+const TAXON={'Erithacus rubecula':13094,'Periparus ater':144823,'Lophophanes cristatus':144830,'Parus major':203153,'Phylloscopus collybita':117016,'Fringilla coelebs':10070,'Turdus merula':12716,'Nannus troglodytes':1720028,'Nucifraga caryocatactes':204552,'Dryocopus martius':17835,'Pica pica':891696,'Garrulus glandarius':8088,'Cyanistes caeruleus':144849,'Passer domesticus':13858,'Sylvia atricapilla':15282,'Turdus philomelos':12748,'Sitta europaea':14824,'Dendrocopos major':17871,'Phoenicurus ochruros':13000,'Corvus corone':204496,"Columba palumbus":3048,"Sturnus vulgaris":14850,"Carduelis carduelis":9398,"Chloris chloris":145360,"Motacilla alba":13695,"Anas platyrhynchos":6930,"Hirundo rustica":11901,"Aegithalos caudatus":7278,"Regulus regulus":793469,"Prunella modularis":13988,"Passer montanus":13851,"Streptopelia decaocto":2969,"Delichon urbicum":64705,"Coloeus monedula":336399,"Corvus frugilegus":8029,"Certhia brachydactyla":7462,"Emberiza citrinella":9195,"Linaria cannabina":558634,"Pyrrhula pyrrhula":9462,"Alauda arvensis":7347,"Buteo buteo":204472,"Falco tinnunculus":472766,"Ardea cinerea":4954,"Fulica atra":482,"Gallinula chloropus":201282,"Phasianus colchicus":981,"Turdus pilaris":12707,"Turdus viscivorus":12735,"Phoenicurus phoenicurus":12992,"Saxicola rubicola":201192};
 
 const view=document.getElementById('view');
+const back=document.getElementById('back');
+let turn=0; // un chargement lancé avant « retour » est ignoré
 // Licences qui autorisent aussi un usage commercial
 const OK_LICENSES=['cc0','cc-by','cc-by-sa'];
 const LICENSE_URL={'cc0':'https://creativecommons.org/publicdomain/zero/1.0/','cc-by':'https://creativecommons.org/licenses/by/4.0/','cc-by-sa':'https://creativecommons.org/licenses/by-sa/4.0/'};
@@ -170,13 +203,23 @@ const ALIKE=[
  ['Turdus merula','Corvus corone','Dryocopus martius','Phoenicurus ochruros','Nucifraga caryocatactes'],
  ['Phylloscopus collybita','Nannus troglodytes','Sylvia atricapilla','Passer domesticus'],
  ['Erithacus rubecula','Fringilla coelebs','Phoenicurus ochruros','Passer domesticus','Turdus philomelos'],
- ['Pica pica','Garrulus glandarius','Nucifraga caryocatactes','Corvus corone','Dendrocopos major','Dryocopus martius']
+ ['Pica pica','Garrulus glandarius','Nucifraga caryocatactes','Corvus corone','Dendrocopos major','Dryocopus martius'],
+ ['Fringilla coelebs','Carduelis carduelis','Chloris chloris','Emberiza citrinella','Linaria cannabina','Pyrrhula pyrrhula'],
+ ['Passer domesticus','Passer montanus','Prunella modularis','Linaria cannabina','Alauda arvensis'],
+ ['Sturnus vulgaris','Turdus merula','Coloeus monedula','Corvus frugilegus','Corvus corone'],
+ ['Turdus philomelos','Turdus viscivorus','Turdus pilaris','Alauda arvensis'],
+ ['Hirundo rustica','Delichon urbicum'],
+ ['Columba palumbus','Streptopelia decaocto'],
+ ['Fulica atra','Gallinula chloropus','Anas platyrhynchos','Ardea cinerea'],
+ ['Buteo buteo','Falco tinnunculus','Phasianus colchicus'],
+ ['Regulus regulus','Phylloscopus collybita','Certhia brachydactyla','Aegithalos caudatus','Nannus troglodytes'],
+ ['Phoenicurus phoenicurus','Phoenicurus ochruros','Saxicola rubicola','Erithacus rubecula']
 ];
 // Vues demandées selon les étoiles : profil, puis face, puis profil ou face, puis dos
 const VIEWS=[['profil'],['face'],['profil','face'],['dos'],['dos']];
 
 function home(){
-  audio&&audio.pause();view.classList.remove('done');
+  turn++;back.hidden=true;audio&&audio.pause();view.classList.remove('done');
   const now=Date.now(), due=BIRDS.filter(b=>state(b).due<=now).length, tip=advised();
   view.replaceChildren(
     el('p',`${total(BIRDS)} · ${due} espèce(s) à revoir`),
@@ -184,14 +227,13 @@ function home(){
 }
 
 function level(i){
-  view.classList.remove('done');
+  back.hidden=false;view.classList.remove('done');
   view.replaceChildren(
     el('h2',`Niveau ${i+1}`),
     el('p',`${LEVELS[i].length} oiseaux · ${total(LEVELS[i])}`),
     btn('Réviser par la photo',()=>start('photo',i),'main'),
     btn('Réviser par le son',()=>start('sound',i),'main'),
-    el('p','Étoiles 1 et 2 : tu choisis. Étoiles 3 et 4 : tu écris.','muted'),
-    btn('Retour',home,'quiet'));
+    el('p','Étoiles 1 et 2 : tu choisis. Étoiles 3 et 4 : tu écris.','muted'));
 }
 
 function start(kind,i){
@@ -202,8 +244,9 @@ function start(kind,i){
 }
 
 async function next(kind){
-  audio&&audio.pause();view.classList.remove('done');
+  const mine=++turn;audio&&audio.pause();view.classList.remove('done');
   const bird=queue[done];
+  back.hidden=!bird;
   if(!bird){
     view.replaceChildren(el('h2',`${good} / ${queue.length}`),el('p',total(queue)),btn('Retour aux niveaux',home,'main'));
     return;
@@ -215,16 +258,17 @@ async function next(kind){
     if(kind==='photo'){const seen=list.filter(m=>VIEWS[stars(bird)].includes(m.view));if(seen.length) list=seen}
     item=list[Math.floor(Math.random()*list.length)];
   }catch{}
+  if(mine!==turn) return;
   if(!item){
     view.replaceChildren(el('p','Impossible de charger ce média (réseau ou source indisponible).'),
-      btn('Passer',()=>{queue.splice(done,1);next(kind)},'main'),btn('Retour',home));
+      btn('Passer',()=>{queue.splice(done,1);next(kind)},'main'));
     return;
   }
   view.replaceChildren(el('p',`${done+1} / ${queue.length} · ${starText(stars(bird))}`,'muted'),
     kind==='sound'?player(item.url):photo(item.url),
     el('p',kind==='sound'?'Qui chante ?':'Qui est-ce ?','q'),creditLine(item));
   if(stars(bird)<2) choose(bird,kind); else write(bird,kind);
-  view.append(btn('Arrêter',home,'quiet stop'),reportButton(bird,kind,item));
+  view.append(reportButton(bird,kind,item));
 }
 
 function choose(bird,kind){
@@ -290,7 +334,6 @@ function answer(bird,kind,ok){
   progress[bird.latin]={box,due:Date.now()+days*864e5,stars:Math.min(stars(bird)+(ok?1:0),4)};save('progress',progress);
   if(ok)good++;
   const report=view.querySelector('.report');
-  view.querySelector('.stop')?.remove();
   const nextBtn=btn('Suivant',()=>{done++;next(kind);scrollTo(0,0)},'main next');
   view.append(el('p',`${ok?'Juste':'Pas encore'} ${starText(stars(bird))}`,ok?'ok-t':'bad-t'),names(bird),el('p',bird.clue),nextBtn,report);
   view.classList.add('done');scrollTo(0,0);
@@ -302,6 +345,7 @@ const installBtn=document.getElementById('install');
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e;installBtn.hidden=false});
 installBtn.onclick=()=>{installBtn.hidden=true;installEvent.prompt()};
 addEventListener('appinstalled',()=>{installBtn.hidden=true});
+back.onclick=()=>{home();scrollTo(0,0)};
 home();
 </script>
 </body>

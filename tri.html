@@ -75,10 +75,40 @@ const BIRDS = [
  ["Sitta europaea", "Sittelle torchepot", ["sittelle"], "Dos bleu-gris, bandeau noir sur l'œil. Descend les troncs tête en bas."],
  ["Dendrocopos major", "Pic épeiche", ["épeiche"], "Noir et blanc, dessous de la queue rouge. Tambourinage très bref."],
  ["Phoenicurus ochruros", "Rougequeue noir", ["rouge-queue noir"], "Sombre ou gris brun, queue rousse qui tremble. Fréquent sur les toits."],
- ["Corvus corone", "Corneille noire", ["corneille"], "Entièrement noire, bec fort. Croassement répété."]
+ ["Corvus corone", "Corneille noire", ["corneille"], "Entièrement noire, bec fort. Croassement répété."],
+ ["Columba palumbus", "Pigeon ramier", ["ramier"], "Gros pigeon ; tache blanche sur le côté du cou et barre blanche sur l'aile."],
+ ["Sturnus vulgaris", "Étourneau sansonnet", ["étourneau"], "Noir à reflets verts et violets, queue courte. Imite d'autres oiseaux."],
+ ["Carduelis carduelis", "Chardonneret élégant", ["chardonneret"], "Face rouge, large barre jaune sur l'aile."],
+ ["Chloris chloris", "Verdier d'Europe", ["verdier"], "Vert olive, bec épais et clair, jaune à l'aile et à la queue."],
+ ["Motacilla alba", "Bergeronnette grise", ["bergeronnette"], "Grise, noire et blanche ; longue queue qui hoche sans cesse."],
+ ["Anas platyrhynchos", "Canard colvert", ["colvert"], "Mâle : tête verte, bec jaune. Femelle : brune tachetée, miroir bleu à l'aile."],
+ ["Hirundo rustica", "Hirondelle rustique", [], "Gorge rouge brique, très longs filets à la queue."],
+ ["Aegithalos caudatus", "Orite à longue queue", ["orite", "mésange à longue queue"], "Petite boule blanche, noire et rosée, queue plus longue que le corps."],
+ ["Regulus regulus", "Roitelet huppé", ["roitelet"], "Minuscule, verdâtre, bande jaune bordée de noir sur la tête. Cri très aigu."],
+ ["Prunella modularis", "Accenteur mouchet", ["accenteur"], "Brun rayé, tête et poitrine gris ardoise, bec fin."],
+ ["Passer montanus", "Moineau friquet", ["friquet"], "Calotte brun marron, tache noire sur la joue blanche."],
+ ["Streptopelia decaocto", "Tourterelle turque", ["tourterelle"], "Beige clair, fin collier noir sur la nuque."],
+ ["Delichon urbicum", "Hirondelle de fenêtre", [], "Croupion blanc, dessous blanc, queue courte et fourchue."],
+ ["Coloeus monedula", "Choucas des tours", ["choucas"], "Petit corvidé noir, nuque grise, œil clair."],
+ ["Corvus frugilegus", "Corbeau freux", ["freux", "corbeau"], "Noir ; chez l'adulte, base du bec nue et blanchâtre."],
+ ["Certhia brachydactyla", "Grimpereau des jardins", ["grimpereau"], "Brun tacheté, bec fin arqué. Monte les troncs en spirale."],
+ ["Emberiza citrinella", "Bruant jaune", ["bruant"], "Tête et ventre jaunes, croupion roux."],
+ ["Linaria cannabina", "Linotte mélodieuse", ["linotte"], "Dos brun ; mâle avec front et poitrine rouges au printemps."],
+ ["Pyrrhula pyrrhula", "Bouvreuil pivoine", ["bouvreuil"], "Calotte noire, bec épais ; mâle rouge vif dessous, femelle beige."],
+ ["Alauda arvensis", "Alouette des champs", ["alouette"], "Brune rayée, petite huppe. Chante longuement en vol, très haut."],
+ ["Buteo buteo", "Buse variable", ["buse"], "Rapace trapu, ailes larges, queue courte et barrée. Plumage très variable."],
+ ["Falco tinnunculus", "Faucon crécerelle", ["crécerelle"], "Petit faucon roux tacheté, fait du vol sur place."],
+ ["Ardea cinerea", "Héron cendré", ["héron"], "Grand, gris, long cou et long bec ; bande noire au-dessus de l'œil."],
+ ["Fulica atra", "Foulque macroule", ["foulque"], "Noire, bec et plaque frontale blancs."],
+ ["Gallinula chloropus", "Gallinule poule-d'eau", ["gallinule", "poule d'eau"], "Bec rouge à pointe jaune, trait blanc sur les flancs."],
+ ["Phasianus colchicus", "Faisan de Colchide", ["faisan"], "Longue queue ; mâle cuivré à tête verte et face rouge."],
+ ["Turdus pilaris", "Grive litorne", ["litorne"], "Tête et croupion gris, dos marron, poitrine tachetée."],
+ ["Turdus viscivorus", "Grive draine", ["draine"], "Grande grive gris-brun, grosses taches rondes sur le ventre."],
+ ["Phoenicurus phoenicurus", "Rougequeue à front blanc", ["rouge-queue à front blanc"], "Mâle : front blanc, gorge noire, poitrine orange. Queue rousse."],
+ ["Saxicola rubicola", "Tarier pâtre", ["tarier", "traquet pâtre"], "Mâle : tête noire, demi-collier blanc, poitrine orangée."]
 ].map(([latin,name,alias,clue])=>({latin,name,alias,clue}));
 // Numéros d'espèce iNaturalist : la recherche par nom peut ramener d'autres animaux
-const TAXON={'Erithacus rubecula':13094,'Periparus ater':144823,'Lophophanes cristatus':144830,'Parus major':203153,'Phylloscopus collybita':117016,'Fringilla coelebs':10070,'Turdus merula':12716,'Nannus troglodytes':1720028,'Nucifraga caryocatactes':204552,'Dryocopus martius':17835,'Pica pica':891696,'Garrulus glandarius':8088,'Cyanistes caeruleus':144849,'Passer domesticus':13858,'Sylvia atricapilla':15282,'Turdus philomelos':12748,'Sitta europaea':14824,'Dendrocopos major':17871,'Phoenicurus ochruros':13000,'Corvus corone':204496};
+const TAXON={'Erithacus rubecula':13094,'Periparus ater':144823,'Lophophanes cristatus':144830,'Parus major':203153,'Phylloscopus collybita':117016,'Fringilla coelebs':10070,'Turdus merula':12716,'Nannus troglodytes':1720028,'Nucifraga caryocatactes':204552,'Dryocopus martius':17835,'Pica pica':891696,'Garrulus glandarius':8088,'Cyanistes caeruleus':144849,'Passer domesticus':13858,'Sylvia atricapilla':15282,'Turdus philomelos':12748,'Sitta europaea':14824,'Dendrocopos major':17871,'Phoenicurus ochruros':13000,'Corvus corone':204496,"Columba palumbus":3048,"Sturnus vulgaris":14850,"Carduelis carduelis":9398,"Chloris chloris":145360,"Motacilla alba":13695,"Anas platyrhynchos":6930,"Hirundo rustica":11901,"Aegithalos caudatus":7278,"Regulus regulus":793469,"Prunella modularis":13988,"Passer montanus":13851,"Streptopelia decaocto":2969,"Delichon urbicum":64705,"Coloeus monedula":336399,"Corvus frugilegus":8029,"Certhia brachydactyla":7462,"Emberiza citrinella":9195,"Linaria cannabina":558634,"Pyrrhula pyrrhula":9462,"Alauda arvensis":7347,"Buteo buteo":204472,"Falco tinnunculus":472766,"Ardea cinerea":4954,"Fulica atra":482,"Gallinula chloropus":201282,"Phasianus colchicus":981,"Turdus pilaris":12707,"Turdus viscivorus":12735,"Phoenicurus phoenicurus":12992,"Saxicola rubicola":201192};
 
 // Licences qui autorisent aussi un usage commercial
 const OK_LICENSES=['cc0','cc-by','cc-by-sa'];
