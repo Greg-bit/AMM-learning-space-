@@ -48,6 +48,9 @@ figure img{height:220px;background:#0001}
 <p class="muted">Touche une étiquette par photo. Un deuxième toucher l’enlève. Tes choix sont gardés dans ce navigateur.</p>
 <p id="count" class="muted"></p>
 <div id="view"></div>
+<button id="copy" class="main" type="button" style="margin-top:18px">Copier mes choix</button>
+<p id="copied" class="muted"></p>
+<textarea id="out" hidden readonly rows="8" style="width:100%"></textarea>
 </main>
 <script>
 // Critères rédigés de mémoire : à vérifier avant de partager l'appli.
@@ -153,6 +156,14 @@ async function render(){
   view.append(nav);
 }
 function photo(url){const i=el('img');i.src=url;return i}
+document.getElementById('copy').onclick=async()=>{
+  const list=Object.values(load('tri',{}));
+  const msg=document.getElementById('copied'), out=document.getElementById('out');
+  if(!list.length){msg.textContent='Aucun choix enregistré dans ce navigateur.';return}
+  const text=list.map(c=>[c.bird,c.tag,c.url,c.license,c.page,c.credit].join('|')).join('\n');
+  try{await navigator.clipboard.writeText(text);msg.textContent=`${list.length} choix copiés. Colle-les dans la discussion.`}
+  catch{out.hidden=false;out.value=text;out.select();msg.textContent='Sélectionne ce texte, copie-le et colle-le dans la discussion.'}
+};
 render();
 </script>
 </body>
