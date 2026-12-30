@@ -35,6 +35,7 @@ a{color:var(--main)}
 </head>
 <body>
 <main><h1>AMM learning space</h1><button id="install" class="quiet" type="button" hidden style="margin-bottom:8px">Installer l’application</button><div id="view" class="card" aria-live="polite"></div></main>
+<script src="photos.js"></script>
 <script>
 // Critères rédigés de mémoire : à vérifier avant de partager l'appli.
 const BIRDS = [
@@ -70,6 +71,7 @@ function btn(text,fn,cls){const b=el('button',text,cls);b.type='button';b.onclic
 
 // Sons et photos : observations iNaturalist de qualité « recherche »
 async function media(bird,kind){
+  if(kind==='photo'&&typeof PHOTOS!=='undefined'&&PHOTOS[bird.latin]) return PHOTOS[bird.latin];
   const key='m4:'+kind+':'+bird.latin, hit=load(key,null);
   if(hit&&Date.now()-hit.t<864e5&&hit.list.length) return hit.list;
   const q=new URLSearchParams({taxon_id:String(TAXON[bird.latin]),quality_grade:'research',per_page:'40',order_by:'votes'});
