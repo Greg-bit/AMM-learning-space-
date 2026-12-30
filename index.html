@@ -23,6 +23,7 @@ button.bad{border-color:var(--bad);border-width:3px}
 img{width:100%;max-height:320px;object-fit:contain;border-radius:10px}
 audio{width:100%}
 .muted{color:var(--muted);font-size:.85rem}
+a{color:var(--main)}
 .ok-t{color:var(--ok);font-weight:700}.bad-t{color:var(--bad);font-weight:700}
 </style>
 </head>
@@ -44,7 +45,11 @@ const BIRDS = [
 ].map(([latin,name,alias,clue])=>({latin,name,alias,clue}));
 
 const view=document.getElementById('view');
-const OK_LICENSES=['cc0','cc-by','cc-by-nc'];
+// Licences qui autorisent aussi un usage commercial
+const OK_LICENSES=['cc0','cc-by','cc-by-sa'];
+const LICENSE_URL={'cc0':'https://creativecommons.org/publicdomain/zero/1.0/','cc-by':'https://creativecommons.org/licenses/by/4.0/','cc-by-sa':'https://creativecommons.org/licenses/by-sa/4.0/'};
+// Annotations iNaturalist : on écarte les animaux morts (17/19) et les indices comme les plumes (22 autre que 24)
+const usable=o=>!(o.annotations||[]).some(a=>(a.controlled_attribute_id===17&&a.controlled_value_id===19)||(a.controlled_attribute_id===22&&a.controlled_value_id!==24));
 const SIZE=10;
 let progress=load('progress',{}), queue=[], done=0, good=0;
 
@@ -55,22 +60,32 @@ const shuffle=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(p=>p[1])
 function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
 function btn(text,fn,cls){const b=el('button',text,cls);b.type='button';b.onclick=fn;return b}
 
-// Sons et photos : observations iNaturalist de qualité « recherche », sous licence libre non commerciale
+// Sons et photos : observations iNaturalist de qualité « recherche »
 async function media(bird,kind){
-  const key='m:'+kind+':'+bird.latin, hit=load(key,null);
+  const key='m3:'+kind+':'+bird.latin, hit=load(key,null);
   if(hit&&Date.now()-hit.t<864e5&&hit.list.length) return hit.list;
-  const q=new URLSearchParams({taxon_name:bird.latin,quality_grade:'research',per_page:'20',order_by:'votes'});
+  const q=new URLSearchParams({taxon_name:bird.latin,quality_grade:'research',per_page:'40',order_by:'votes'});
   q.set(kind==='sound'?'sounds':'photos','true');
   q.set(kind==='sound'?'sound_license':'photo_license',OK_LICENSES.join(','));
+  if(kind==='photo'){q.set('term_id','1');q.set('term_value_id','2')} // adultes
   const r=await fetch('https://api.inaturalist.org/v1/observations?'+q);
   if(!r.ok) throw new Error(r.status);
   const list=(await r.json()).results
-    .flatMap(o=>(kind==='sound'?o.sounds:o.photos)||[])
+    .filter(o=>kind==='sound'||usable(o))
+    .flatMap(o=>(kind==='sound'?o.sounds||[]:(o.photos||[]).slice(0,1)).map(m=>({...m,page:o.uri})))
     .filter(m=>OK_LICENSES.includes((m.license_code||'').toLowerCase()))
-    .map(m=>({url:kind==='sound'?m.file_url:(m.url||'').replace('square','medium'),credit:m.attribution||'iNaturalist'}))
+    .map(m=>({url:kind==='sound'?m.file_url:(m.url||'').replace('square','medium'),credit:m.attribution||'iNaturalist',license:(m.license_code||'').toLowerCase(),page:m.page}))
     .filter(m=>m.url);
   save(key,{t:Date.now(),list});
   return list;
+}
+
+function link(text,href){const a=el('a',text);a.href=href;a.target='_blank';a.rel='noopener';return a}
+function creditLine(item){
+  const p=el('p',item.credit+' ','muted');
+  p.append(link('Licence',LICENSE_URL[item.license]));
+  if(item.page) p.append(' · ',link('Source',item.page));
+  return p;
 }
 
 function home(){
@@ -107,7 +122,7 @@ async function next(kind){
   const stim=el(kind==='sound'?'audio':'img');
   if(kind==='sound'){stim.controls=true;stim.autoplay=true}else stim.alt='Oiseau à reconnaître';
   stim.src=item.url;
-  view.replaceChildren(el('p',`${done+1} / ${queue.length}`,'muted'),stim,el('p',item.credit,'muted'));
+  view.replaceChildren(el('p',`${done+1} / ${queue.length}`,'muted'),stim,creditLine(item));
   if(state(bird).box===0) choose(bird,kind); else write(bird,kind);
   view.append(btn('Arrêter',home));
 }
