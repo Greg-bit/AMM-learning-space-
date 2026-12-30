@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Oiseaux</title>
+<title>AMM Learning Space</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#24513f">
@@ -27,7 +27,7 @@ audio{width:100%}
 </style>
 </head>
 <body>
-<main><h1>Oiseaux</h1><div id="view" class="card" aria-live="polite"></div></main>
+<main><h1>AMM Learning Space</h1><button id="install" class="main" type="button" hidden style="margin-bottom:12px">Installer l’application</button><div id="view" class="card" aria-live="polite"></div></main>
 <script>
 // Critères rédigés de mémoire : à vérifier avant de partager l'appli.
 const BIRDS = [
@@ -158,6 +158,11 @@ function answer(bird,kind,ok){
 }
 
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+let installEvent;
+const installBtn=document.getElementById('install');
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e;installBtn.hidden=false});
+installBtn.onclick=()=>{installBtn.hidden=true;installEvent.prompt()};
+addEventListener('appinstalled',()=>{installBtn.hidden=true});
 home();
 </script>
 </body>
