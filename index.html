@@ -49,6 +49,11 @@ button.choice{padding:10px 6px}
 .done .grid{gap:4px}.done button.pic img{height:13vh}
 .done .list{gap:2px}.done .list button.play.small{height:34px}.done .list button.pick{padding:4px}
 .card.done > .ask,.card.done > .ask + p{display:none}
+.extra{display:flex;justify-content:center;gap:8px;width:100%}
+.extra button{width:auto;padding:4px 8px}
+button.remove{display:inline;width:auto;border:0;padding:0;font-size:inherit;color:var(--muted);text-decoration:underline}
+.done>button.play{width:52px;height:52px;font-size:18px;margin-top:0}
+.done .grid:has(>.choice){display:flex;justify-content:center}.done .grid>button.choice{width:auto;min-width:45%}
 /* Correction resserrée : tout tient sur un écran de téléphone */
 main:has(.done){padding-top:10px;padding-bottom:10px}
 main:has(.done) h1,main:has(.done) #install{display:none}
@@ -167,22 +172,58 @@ async function media(bird,kind){
     }
     if(own.length) return own;
   }
-  const key='m4:'+kind+':'+bird.latin, hit=load(key,null);
+  if(kind==='sound') return (await sounds(bird)).filter(m=>!load('removed',[]).includes(m.url));
+  const key='m4:photo:'+bird.latin, hit=load(key,null);
   if(hit&&Date.now()-hit.t<864e5&&hit.list.length) return hit.list;
-  const q=new URLSearchParams({taxon_id:String(TAXON[bird.latin]),quality_grade:'research',per_page:'40',order_by:'votes'});
-  q.set(kind==='sound'?'sounds':'photos','true');
-  q.set(kind==='sound'?'sound_license':'photo_license',OK_LICENSES.join(','));
-  if(kind==='photo'){q.set('term_id','1');q.set('term_value_id','2')} // adultes
-  const r=await fetch('https://api.inaturalist.org/v1/observations?'+q);
-  if(!r.ok) throw new Error(r.status);
-  const list=(await r.json()).results
-    .filter(o=>kind==='sound'||usable(o))
-    .flatMap(o=>(kind==='sound'?o.sounds||[]:(o.photos||[]).slice(0,1)).map(m=>({...m,page:o.uri})))
-    .filter(m=>OK_LICENSES.includes((m.license_code||'').toLowerCase()))
-    .map(m=>({url:kind==='sound'?m.file_url:(m.url||'').replace('square','medium'),credit:m.attribution||'iNaturalist',license:(m.license_code||'').toLowerCase(),page:m.page}))
-    .filter(m=>m.url);
+  const list=(await search(bird,{photos:'true',photo_license:OK_LICENSES.join(','),term_id:'1',term_value_id:'2',per_page:'40'})) // adultes
+    .filter(usable)
+    .flatMap(o=>(o.photos||[]).slice(0,1).map(m=>({url:(m.url||'').replace('square','medium'),credit:m.attribution||'iNaturalist',license:(m.license_code||'').toLowerCase(),page:o.uri})))
+    .filter(m=>m.url&&OK_LICENSES.includes(m.license));
   save(key,{t:Date.now(),list});
   return list;
+}
+async function search(bird,params){
+  const q=new URLSearchParams({taxon_id:String(TAXON[bird.latin]),quality_grade:'research',order_by:'votes',...params});
+  const r=await fetch('https://api.inaturalist.org/v1/observations?'+q);
+  if(!r.ok) throw new Error(r.status);
+  return (await r.json()).results;
+}
+// Espèces qui n'ont pas vraiment de chant : on garde tous leurs sons
+const NO_SONG=['Corvus corone','Corvus frugilegus','Coloeus monedula','Pica pica','Garrulus glandarius','Nucifraga caryocatactes','Ardea cinerea','Fulica atra','Gallinula chloropus','Buteo buteo','Falco tinnunculus','Anas platyrhynchos','Phasianus colchicus','Dendrocopos major','Dryocopus martius'];
+// Pour les autres : enregistrements de mars à juin, et selon la description du témoin
+// (personne n'a écouté ces sons : ce tri reste approximatif)
+const SONG_WORDS=/\b(song|songs|singing|sings|sang|chant|chante|chantait|gesang|singt|canto|cantando)\b/i;
+const CALL_WORDS=/\b(call|calls|calling|alarm|alarme|cri|cris|ruf|rufe|reclamo|begging)\b/i;
+const words=o=>[o.description||'',...(o.tags||[])].join(' ');
+async function sounds(bird){
+  const key='m5:sound:'+bird.latin, hit=load(key,null);
+  if(hit&&Date.now()-hit.t<864e5&&hit.list.length) return hit.list;
+  const base={sounds:'true',sound_license:OK_LICENSES.join(','),per_page:'100'};
+  const sings=!NO_SONG.includes(bird.latin);
+  const keep=l=>sings?l.filter(o=>SONG_WORDS.test(words(o))||!CALL_WORDS.test(words(o))):l;
+  let found=keep(await search(bird,sings?{...base,month:'3,4,5,6'}:base));
+  if(sings&&found.length<8) found=found.concat(keep(await search(bird,base)).filter(o=>!found.some(f=>f.uri===o.uri)));
+  if(sings) found.sort((a,b)=>SONG_WORDS.test(words(b))-SONG_WORDS.test(words(a)));
+  const list=found.flatMap(o=>(o.sounds||[]).map(m=>({url:m.file_url,credit:m.attribution||'iNaturalist',license:(m.license_code||'').toLowerCase(),page:o.uri})))
+    .filter(m=>m.url&&OK_LICENSES.includes(m.license)).slice(0,40);
+  save(key,{t:Date.now(),list});
+  return list;
+}
+// Sons retirés et sons « très typiques » : gardés sur l'appareil
+function removeSound(bird,item){
+  const l=load('removed',[]);
+  if(!l.includes(item.url)) save('removed',l.concat(item.url));
+  save('removedInfo',load('removedInfo',[]).concat(`${bird.name} : ${item.page||item.url} | ${item.url}`));
+}
+const isBest=(bird,item)=>(load('best',{})[bird.latin]||[]).includes(item.url);
+function bestButton(bird,item){
+  const label=()=>(isBest(bird,item)?'★':'☆')+' Très typique';
+  const b=btn(label(),()=>{
+    const all=load('best',{}), l=all[bird.latin]||[];
+    all[bird.latin]=l.includes(item.url)?l.filter(u=>u!==item.url):l.concat(item.url);
+    save('best',all);b.textContent=label();
+  },'quiet best');
+  return b;
 }
 
 function link(text,href){const a=el('a',text);a.href=href;a.target='_blank';a.rel='noopener';return a}
@@ -268,6 +309,14 @@ function home(){
       b.append(el('small',`Photo ${sum(l,'photo')} · Chant ${sum(l,'sound')}`));
       return b;
     }));
+  const gone=load('removedInfo',[]);
+  if(gone.length){
+    const b=btn(`Copier les sons retirés (${gone.length})`,async()=>{
+      const text='AMM learning space, sons retirés\n'+gone.join('\n');
+      try{await navigator.clipboard.writeText(text);b.textContent='Copié'}catch{prompt('Copie ce texte',text)}
+    },'quiet');
+    view.append(b);
+  }
 }
 
 function level(i){
@@ -300,6 +349,7 @@ async function pickItem(bird,kind,views,fresh){
     let list=await media(bird,kind);
     if(views){const seen=list.filter(m=>views.includes(m.view));if(seen.length) list=seen}
     if(fresh){const heard=load('heard',{})[bird.latin]||[];const unheard=list.filter(m=>!heard.includes(m.url));if(unheard.length) list=unheard}
+    if(kind==='sound'&&!fresh){const best=list.filter(m=>isBest(bird,m));if(best.length&&Math.random()<2/3) list=best}
     return list[Math.floor(Math.random()*list.length)];
   }catch{}
 }
@@ -356,18 +406,31 @@ async function next(kind){
     const item=choices[0].item;
     view.append(kind==='sound'?player(item.url,true):photo(item.url),
       el('p',kind==='sound'?(ex==='fresh'?'Nouvel enregistrement : qui est-ce ?':'Qui chante ?'):'Qui est-ce ?','q'),creditLine(item));
-    if(ex==='names') chooseName(bird,kind); else write(bird,kind);
+    if(ex==='names') chooseName(bird,kind,item); else write(bird,kind,item);
   }
-  view.append(reportButton(bird,kind,choices));
+  if(kind==='sound'){
+    const lines=view.querySelectorAll('.tile .tiny');
+    if(lines.length) choices.forEach((c,i)=>lines[i].append(' · ',removeButton(c,'Retirer',kind)));
+    else view.append(removeButton(choices[0],NO_SONG.includes(bird.latin)?'Mauvais son : retirer':'Cri ou erreur : retirer',kind));
+  }else view.append(reportButton(bird,kind,choices));
+}
+// Le son n'est plus proposé. Avant la réponse, la question est rechargée avec un autre son.
+function removeButton(choice,label,kind){
+  const b=btn(label,()=>{
+    removeSound(choice.bird,choice.item);
+    if(view.classList.contains('done')){b.disabled=true;b.textContent='Retiré';audio&&audio.pause()}
+    else next(kind);
+  },label==='Retirer'?'remove':'quiet report');
+  return b;
 }
 
 // 1 média, 4 noms
-function chooseName(bird,kind){
+function chooseName(bird,kind,item){
   const opts=shuffle([bird,...others(bird,kind,3,false)]);
   const buttons=opts.map(o=>btn(o.name,()=>{
     buttons.forEach((b,i)=>{b.disabled=true;if(opts[i]===bird)b.classList.add('ok')});
     if(o!==bird) buttons[opts.indexOf(o)].classList.add('bad');
-    answer(bird,kind,o===bird);
+    answer(bird,kind,o===bird,item);
   },'choice'));
   const box=el('div',null,'grid');box.append(...buttons);view.append(box);
 }
@@ -385,7 +448,7 @@ function settle(bird,kind,choices,tiles,chosen){
     else if(i===chosen) t.box.classList.add('bad');
     t.name.textContent=choices[i].bird.name;
   });
-  answer(bird,kind,choices[chosen].bird===bird);
+  answer(bird,kind,choices[chosen].bird===bird,choices.find(c=>c.bird===bird).item);
 }
 // 1 nom, 4 médias
 function pickMedia(bird,kind,choices){
@@ -422,12 +485,12 @@ function duel(bird,kind,choices){
   view.append(el('p',`Duel : lequel est « ${bird.name} » ?`,'q ask'),el('p',`L’autre est : ${other.name}.`,'muted'),list);
 }
 
-function write(bird,kind){
+function write(bird,kind,item){
   const form=el('form'), input=el('input');
   input.placeholder='Nom de l’espèce';input.autocomplete='off';input.setAttribute('aria-label','Nom de l’espèce');
   const send=el('button','Valider','main');
   form.append(input,send);
-  form.onsubmit=e=>{e.preventDefault();if(!input.value.trim())return;input.disabled=send.disabled=true;answer(bird,kind,matches(input.value,bird))};
+  form.onsubmit=e=>{e.preventDefault();if(!input.value.trim())return;input.disabled=send.disabled=true;answer(bird,kind,matches(input.value,bird),item)};
   view.append(form);
 }
 
@@ -467,7 +530,7 @@ function reportButton(bird,kind,choices){
   },'quiet report');
   return b;
 }
-function answer(bird,kind,ok){
+function answer(bird,kind,ok,answered){
   audio&&audio.pause();
   const s=state(bird,kind), had=s.stars;
   s.box=ok?Math.min(s.box+1,5):0;
@@ -482,9 +545,12 @@ function answer(bird,kind,ok){
   if(ok)good++;
   let verdict=`${ok?'Juste':'Pas encore'} ${starText(s.stars)}`;
   if(ok&&s.stars===had&&had<4) verdict+=' · encore 1 un autre jour';
+  const extra=el('div',null,'extra');
   const report=view.querySelector('.report');
+  if(kind==='sound') extra.append(bestButton(bird,answered));
+  if(report) extra.append(report);
   const nextBtn=btn('Suivant',()=>{done++;next(kind);scrollTo(0,0)},'main next');
-  view.append(el('p',verdict,ok?'ok-t':'bad-t'),names(bird),el('p',bird.clue),nextBtn,report);
+  view.append(el('p',verdict,ok?'ok-t':'bad-t'),names(bird),el('p',bird.clue),nextBtn,extra);
   view.classList.add('done');scrollTo(0,0);
 }
 
