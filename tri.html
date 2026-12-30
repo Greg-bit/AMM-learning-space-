@@ -65,10 +65,20 @@ const BIRDS = [
  ["Turdus merula","Merle noir",["merle"],"Mâle noir à bec orange. Chant flûté et grave. Confusion : merle à plastron."],
  ["Nannus troglodytes","Troglodyte mignon",["troglodyte","Troglodytes troglodytes"],"Minuscule, queue dressée. Chant très puissant avec des trilles."],
  ["Nucifraga caryocatactes","Cassenoix moucheté",["cassenoix","casse-noix"],"Brun tacheté de blanc. Cri rauque. Lié à l'arolle."],
- ["Dryocopus martius","Pic noir",[],"Grand, noir, calotte rouge. Long tambourinage et cris sonores."]
+ ["Dryocopus martius","Pic noir",[],"Grand, noir, calotte rouge. Long tambourinage et cris sonores."],
+ ["Pica pica", "Pie bavarde", ["pie"], "Noir et blanc, longue queue à reflets verts. Jacassement sec."],
+ ["Garrulus glandarius", "Geai des chênes", ["geai"], "Brun rosé, petites plumes bleues barrées à l'aile. Cri rauque."],
+ ["Cyanistes caeruleus", "Mésange bleue", [], "Calotte et ailes bleues, ventre jaune."],
+ ["Passer domesticus", "Moineau domestique", ["moineau"], "Mâle : calotte grise et bavette noire. Femelle brun terne."],
+ ["Sylvia atricapilla", "Fauvette à tête noire", ["fauvette"], "Gris ; calotte noire chez le mâle, rousse chez la femelle. Chant flûté."],
+ ["Turdus philomelos", "Grive musicienne", ["grive"], "Dos brun, poitrine tachetée. Chant aux motifs répétés."],
+ ["Sitta europaea", "Sittelle torchepot", ["sittelle"], "Dos bleu-gris, bandeau noir sur l'œil. Descend les troncs tête en bas."],
+ ["Dendrocopos major", "Pic épeiche", ["épeiche"], "Noir et blanc, dessous de la queue rouge. Tambourinage très bref."],
+ ["Phoenicurus ochruros", "Rougequeue noir", ["rouge-queue noir"], "Sombre ou gris brun, queue rousse qui tremble. Fréquent sur les toits."],
+ ["Corvus corone", "Corneille noire", ["corneille"], "Entièrement noire, bec fort. Croassement répété."]
 ].map(([latin,name,alias,clue])=>({latin,name,alias,clue}));
 // Numéros d'espèce iNaturalist : la recherche par nom peut ramener d'autres animaux
-const TAXON={'Erithacus rubecula':13094,'Periparus ater':144823,'Lophophanes cristatus':144830,'Parus major':203153,'Phylloscopus collybita':117016,'Fringilla coelebs':10070,'Turdus merula':12716,'Nannus troglodytes':1720028,'Nucifraga caryocatactes':204552,'Dryocopus martius':17835};
+const TAXON={'Erithacus rubecula':13094,'Periparus ater':144823,'Lophophanes cristatus':144830,'Parus major':203153,'Phylloscopus collybita':117016,'Fringilla coelebs':10070,'Turdus merula':12716,'Nannus troglodytes':1720028,'Nucifraga caryocatactes':204552,'Dryocopus martius':17835,'Pica pica':891696,'Garrulus glandarius':8088,'Cyanistes caeruleus':144849,'Passer domesticus':13858,'Sylvia atricapilla':15282,'Turdus philomelos':12748,'Sitta europaea':14824,'Dendrocopos major':17871,'Phoenicurus ochruros':13000,'Corvus corone':204496};
 
 // Licences qui autorisent aussi un usage commercial
 const OK_LICENSES=['cc0','cc-by','cc-by-sa'];
@@ -140,7 +150,8 @@ async function render(){
   if(mine!==turn) return;
   const grid=el('div','','grid');
   const done=new Set([...((typeof PHOTOS!=='undefined'&&PHOTOS[bird.latin])||[]).map(p=>p.url),...Object.keys(before)]);
-  list=list.filter(m=>!done.has(m.url));
+  const mine2=new Set(((typeof PICKS!=='undefined'&&PICKS[bird.latin])||[]).map(p=>String(p[0])));
+  list=list.filter(m=>!done.has(m.url)&&!mine2.has((m.page||'').split('/').pop()));
   list.slice(0,shown).forEach(m=>{
     const fig=el('figure'), img=photo(m.url), tags=el('div','','tags');
     img.alt=bird.name;img.loading='lazy';
@@ -160,7 +171,8 @@ async function render(){
 }
 function have(bird){
   const kept=((typeof PHOTOS!=='undefined'&&PHOTOS[bird.latin])||[]);
-  const n=t=>kept.filter(p=>p.view===t).length;
+  const picks=(typeof PICKS!=='undefined'&&PICKS[bird.latin])||[];
+  const n=t=>kept.filter(p=>p.view===t).length+picks.filter(p=>p[1]===t).length;
   return el('p',`Déjà dans l’appli : ${n('face')} de face, ${n('dos')} de dos, ${n('profil')} de profil.`,'muted');
 }
 function photo(url){const i=el('img');i.src=url;return i}

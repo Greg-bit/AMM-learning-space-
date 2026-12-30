@@ -48,11 +48,21 @@ const BIRDS = [
  ["Turdus merula","Merle noir",["merle"],"Mâle noir à bec orange. Chant flûté et grave. Confusion : merle à plastron."],
  ["Nannus troglodytes","Troglodyte mignon",["troglodyte","Troglodytes troglodytes"],"Minuscule, queue dressée. Chant très puissant avec des trilles."],
  ["Nucifraga caryocatactes","Cassenoix moucheté",["cassenoix","casse-noix"],"Brun tacheté de blanc. Cri rauque. Lié à l'arolle."],
- ["Dryocopus martius","Pic noir",[],"Grand, noir, calotte rouge. Long tambourinage et cris sonores."]
+ ["Dryocopus martius","Pic noir",[],"Grand, noir, calotte rouge. Long tambourinage et cris sonores."],
+ ["Pica pica", "Pie bavarde", ["pie"], "Noir et blanc, longue queue à reflets verts. Jacassement sec."],
+ ["Garrulus glandarius", "Geai des chênes", ["geai"], "Brun rosé, petites plumes bleues barrées à l'aile. Cri rauque."],
+ ["Cyanistes caeruleus", "Mésange bleue", [], "Calotte et ailes bleues, ventre jaune."],
+ ["Passer domesticus", "Moineau domestique", ["moineau"], "Mâle : calotte grise et bavette noire. Femelle brun terne."],
+ ["Sylvia atricapilla", "Fauvette à tête noire", ["fauvette"], "Gris ; calotte noire chez le mâle, rousse chez la femelle. Chant flûté."],
+ ["Turdus philomelos", "Grive musicienne", ["grive"], "Dos brun, poitrine tachetée. Chant aux motifs répétés."],
+ ["Sitta europaea", "Sittelle torchepot", ["sittelle"], "Dos bleu-gris, bandeau noir sur l'œil. Descend les troncs tête en bas."],
+ ["Dendrocopos major", "Pic épeiche", ["épeiche"], "Noir et blanc, dessous de la queue rouge. Tambourinage très bref."],
+ ["Phoenicurus ochruros", "Rougequeue noir", ["rouge-queue noir"], "Sombre ou gris brun, queue rousse qui tremble. Fréquent sur les toits."],
+ ["Corvus corone", "Corneille noire", ["corneille"], "Entièrement noire, bec fort. Croassement répété."]
 ].map(([latin,name,alias,clue])=>({latin,name,alias,clue}));
-const ENGLISH={'Erithacus rubecula':'European Robin','Periparus ater':'Coal Tit','Lophophanes cristatus':'Crested Tit','Parus major':'Great Tit','Phylloscopus collybita':'Common Chiffchaff','Fringilla coelebs':'Common Chaffinch','Turdus merula':'Common Blackbird','Nannus troglodytes':'Eurasian Wren','Nucifraga caryocatactes':'Northern Nutcracker','Dryocopus martius':'Black Woodpecker'};
+const ENGLISH={'Erithacus rubecula':'European Robin','Periparus ater':'Coal Tit','Lophophanes cristatus':'Crested Tit','Parus major':'Great Tit','Phylloscopus collybita':'Common Chiffchaff','Fringilla coelebs':'Common Chaffinch','Turdus merula':'Common Blackbird','Nannus troglodytes':'Eurasian Wren','Nucifraga caryocatactes':'Northern Nutcracker','Dryocopus martius':'Black Woodpecker','Pica pica':'Eurasian Magpie','Garrulus glandarius':'Eurasian Jay','Cyanistes caeruleus':'Eurasian Blue Tit','Passer domesticus':'House Sparrow','Sylvia atricapilla':'Eurasian Blackcap','Turdus philomelos':'Song Thrush','Sitta europaea':'Eurasian Nuthatch','Dendrocopos major':'Great Spotted Woodpecker','Phoenicurus ochruros':'Black Redstart','Corvus corone':'Carrion Crow'};
 // Numéros d'espèce iNaturalist : la recherche par nom peut ramener d'autres animaux
-const TAXON={'Erithacus rubecula':13094,'Periparus ater':144823,'Lophophanes cristatus':144830,'Parus major':203153,'Phylloscopus collybita':117016,'Fringilla coelebs':10070,'Turdus merula':12716,'Nannus troglodytes':1720028,'Nucifraga caryocatactes':204552,'Dryocopus martius':17835};
+const TAXON={'Erithacus rubecula':13094,'Periparus ater':144823,'Lophophanes cristatus':144830,'Parus major':203153,'Phylloscopus collybita':117016,'Fringilla coelebs':10070,'Turdus merula':12716,'Nannus troglodytes':1720028,'Nucifraga caryocatactes':204552,'Dryocopus martius':17835,'Pica pica':891696,'Garrulus glandarius':8088,'Cyanistes caeruleus':144849,'Passer domesticus':13858,'Sylvia atricapilla':15282,'Turdus philomelos':12748,'Sitta europaea':14824,'Dendrocopos major':17871,'Phoenicurus ochruros':13000,'Corvus corone':204496};
 
 const view=document.getElementById('view');
 // Licences qui autorisent aussi un usage commercial
@@ -70,9 +80,32 @@ const shuffle=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(p=>p[1])
 function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
 function btn(text,fn,cls){const b=el('button',text,cls);b.type='button';b.onclick=fn;return b}
 
+// Photos désignées par leur numéro d'observation : adresse, auteur et licence sont lus en direct
+async function picked(bird){
+  const picks=PICKS[bird.latin], ids=picks.map(p=>p[0]).join(',');
+  const key='p1:'+bird.latin, hit=load(key,null);
+  if(hit&&hit.ids===ids&&Date.now()-hit.t<864e5&&hit.list.length) return hit.list;
+  const r=await fetch('https://api.inaturalist.org/v1/observations?'+new URLSearchParams({id:ids,per_page:'200'}));
+  if(!r.ok) throw new Error(r.status);
+  const byId=new Map((await r.json()).results.map(o=>[o.id,o]));
+  const list=picks.flatMap(([id,view])=>{
+    const o=byId.get(id), m=o&&(o.photos||[])[0], license=((m&&m.license_code)||'').toLowerCase();
+    if(!m||!m.url||!OK_LICENSES.includes(license)) return [];
+    return [{url:m.url.replace('square','medium'),view,license,page:o.uri,credit:m.attribution||'iNaturalist'}];
+  });
+  save(key,{t:Date.now(),ids,list});
+  return list;
+}
+
 // Sons et photos : observations iNaturalist de qualité « recherche »
 async function media(bird,kind){
-  if(kind==='photo'&&typeof PHOTOS!=='undefined'&&PHOTOS[bird.latin]) return PHOTOS[bird.latin];
+  if(kind==='photo'){
+    const own=(typeof PHOTOS!=='undefined'&&PHOTOS[bird.latin])||[];
+    if(typeof PICKS!=='undefined'&&PICKS[bird.latin]){
+      try{return own.concat(await picked(bird))}catch(e){if(own.length) return own;throw e}
+    }
+    if(own.length) return own;
+  }
   const key='m4:'+kind+':'+bird.latin, hit=load(key,null);
   if(hit&&Date.now()-hit.t<864e5&&hit.list.length) return hit.list;
   const q=new URLSearchParams({taxon_id:String(TAXON[bird.latin]),quality_grade:'research',per_page:'40',order_by:'votes'});
@@ -182,7 +215,8 @@ function matches(text,bird){
   const t=norm(text);
   const score=b=>Math.min(...[b.name,b.latin,...b.alias].map(n=>distance(t,norm(n))));
   const s=score(bird);
-  return s<=2&&BIRDS.every(o=>o===bird||score(o)>s);
+  // Les noms très courts (pie, geai) doivent être exacts
+  return s<=(t.length<=4?0:2)&&BIRDS.every(o=>o===bird||score(o)>s);
 }
 
 function names(bird){
