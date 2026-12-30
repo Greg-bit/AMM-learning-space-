@@ -45,13 +45,14 @@ figure img{height:220px;background:#0001}
 <body>
 <main>
 <h1>Tri des photos</h1>
-<p class="muted">Touche une étiquette par photo. Un deuxième toucher l’enlève. Tes choix sont gardés dans ce navigateur.</p>
+<p class="muted">Seules les photos pas encore triées sont montrées : cherche surtout des vues de face et de dos. Un deuxième toucher enlève l’étiquette. Tes choix sont gardés dans ce navigateur.</p>
 <p id="count" class="muted"></p>
 <div id="view"></div>
 <button id="copy" class="main" type="button" style="margin-top:18px">Copier mes choix</button>
 <p id="copied" class="muted"></p>
 <textarea id="out" hidden readonly rows="8" style="width:100%"></textarea>
 </main>
+<script src="photos.js"></script>
 <script>
 // Critères rédigés de mémoire : à vérifier avant de partager l'appli.
 const BIRDS = [
@@ -81,9 +82,9 @@ function btn(text,fn,cls){const b=el('button',text,cls);b.type='button';b.onclic
 
 // Sons et photos : observations iNaturalist de qualité « recherche »
 async function media(bird,kind){
-  const key='m4:'+kind+':'+bird.latin, hit=load(key,null);
+  const key='tri:'+kind+':'+bird.latin, hit=load(key,null);
   if(hit&&Date.now()-hit.t<864e5&&hit.list.length) return hit.list;
-  const q=new URLSearchParams({taxon_id:String(TAXON[bird.latin]),quality_grade:'research',per_page:'40',order_by:'votes'});
+  const q=new URLSearchParams({taxon_id:String(TAXON[bird.latin]),quality_grade:'research',per_page:'200',order_by:'votes'});
   q.set(kind==='sound'?'sounds':'photos','true');
   q.set(kind==='sound'?'sound_license':'photo_license',OK_LICENSES.join(','));
   if(kind==='photo'){q.set('term_id','1');q.set('term_value_id','2')} // adultes
@@ -122,12 +123,12 @@ function creditLine(item){
 
 const view=document.getElementById('view');
 const TAGS=['face','profil','dos','écarter'];
-let choices=load('tri',{}), current=0, shown=12, turn=0;
+let choices=load('tri',{}), before={...choices}, current=0, shown=12, turn=0;
 function count(){
   const n=Object.values(choices).filter(c=>c.bird===BIRDS[current].latin&&c.tag!=='écarter').length;
   document.getElementById('count').textContent=`${n} photo(s) gardée(s) pour cette espèce, ${Object.keys(choices).length} triée(s) au total.`;
 }
-function go(i){current=(i+BIRDS.length)%BIRDS.length;shown=12;render()}
+function go(i){before={...choices};current=(i+BIRDS.length)%BIRDS.length;shown=12;render()}
 async function render(){
   const mine=++turn, bird=BIRDS[current];
   view.replaceChildren(el('h2',bird.name),el('p','Chargement…','muted'));count();
@@ -138,6 +139,8 @@ async function render(){
   }
   if(mine!==turn) return;
   const grid=el('div','','grid');
+  const done=new Set([...((typeof PHOTOS!=='undefined'&&PHOTOS[bird.latin])||[]).map(p=>p.url),...Object.keys(before)]);
+  list=list.filter(m=>!done.has(m.url));
   list.slice(0,shown).forEach(m=>{
     const fig=el('figure'), img=photo(m.url), tags=el('div','','tags');
     img.alt=bird.name;img.loading='lazy';
@@ -151,9 +154,14 @@ async function render(){
   });
   const nav=el('div','','nav');
   nav.append(btn('← Précédent',()=>go(current-1)),btn('Suivant →',()=>{go(current+1);scrollTo(0,0)},'main'));
-  view.replaceChildren(el('h2',`${bird.name}`),el('p',`Espèce ${current+1} sur ${BIRDS.length}`,'muted'),grid);
+  view.replaceChildren(el('h2',`${bird.name}`),el('p',`Espèce ${current+1} sur ${BIRDS.length}`,'muted'),have(bird),grid);
   if(list.length>shown) view.append(btn('Voir 12 photos de plus',()=>{shown+=12;render()},'quiet'));
   view.append(nav);
+}
+function have(bird){
+  const kept=((typeof PHOTOS!=='undefined'&&PHOTOS[bird.latin])||[]);
+  const n=t=>kept.filter(p=>p.view===t).length;
+  return el('p',`Déjà dans l’appli : ${n('face')} de face, ${n('dos')} de dos, ${n('profil')} de profil.`,'muted');
 }
 function photo(url){const i=el('img');i.src=url;return i}
 document.getElementById('copy').onclick=async()=>{
