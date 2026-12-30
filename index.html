@@ -6,29 +6,35 @@
 <title>AMM learning space</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
-<meta name="theme-color" content="#24513f">
+<meta name="theme-color" content="#f6f1e7">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;700&family=Fraunces:opsz,wght@9..144,400&display=swap">
 <style>
-:root{--bg:#eef1ec;--card:#fff;--ink:#1d2a24;--muted:#5b6a62;--line:#cfd8d0;--main:#24513f;--on:#fff;--ok:#2f7a4a;--bad:#b0412e}
-@media (prefers-color-scheme:dark){:root{--bg:#121815;--card:#1a221e;--ink:#e3ebe5;--muted:#9aaba1;--line:#2d3a33;--main:#7fc3a2;--on:#10201a;--ok:#6cc58a;--bad:#ec7f69}}
+:root{--bg:#f6f1e7;--ink:#2b2a26;--muted:#736f66;--line:#2b2a2633;--main:#4d5d43;--ok:#2f7a4a;--bad:#a8432f;--title:Fraunces,Georgia,serif;color-scheme:light}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,sans-serif}
-main{max-width:520px;margin:0 auto;padding:16px}
-h1{font-size:1.4rem;margin:8px 0 16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px}
-button,input{font:inherit;width:100%;padding:14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
-button{cursor:pointer;text-align:left}
-button.main{background:var(--main);border-color:var(--main);color:var(--on);font-weight:700;text-align:center}
-button.ok{border-color:var(--ok);border-width:3px}
-button.bad{border-color:var(--bad);border-width:3px}
-img{width:100%;max-height:320px;object-fit:contain;border-radius:10px}
-audio{width:100%}
-.muted{color:var(--muted);font-size:.85rem}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "DM Sans",system-ui,sans-serif;text-align:center}
+main{max-width:420px;margin:0 auto;padding:30px 28px}
+h1,h2,.q{font-family:var(--title);font-weight:400;margin:0}
+h1{font-size:1.35rem;margin-bottom:12px}
+h2{font-size:2.4rem}
+.q{font-size:1.75rem;margin:6px 0}
+.card{display:flex;flex-direction:column;align-items:center;gap:12px}
+.card form{display:flex;flex-direction:column;gap:12px;width:100%}
+button,input{font:inherit;width:100%;padding:13px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);text-align:center}
+button{cursor:pointer}
+button.main{border-color:var(--main);color:var(--main);font-weight:700}
+button.ok{border:3px solid var(--ok)}
+button.bad{border:3px solid var(--bad)}
+button.play{width:96px;height:96px;border-radius:50%;border:1.5px solid var(--main);color:var(--main);font-size:30px;margin-top:10px}
+button.quiet{border:0;font-size:.85rem;color:var(--muted)}
+img{width:100%;max-height:320px;object-fit:contain;border-radius:8px}
+.muted{color:var(--muted);font-size:.8rem;margin:0}
 a{color:var(--main)}
 .ok-t{color:var(--ok);font-weight:700}.bad-t{color:var(--bad);font-weight:700}
 </style>
 </head>
 <body>
-<main><h1>AMM learning space</h1><button id="install" class="main" type="button" hidden style="margin-bottom:12px">Installer l’application</button><div id="view" class="card" aria-live="polite"></div></main>
+<main><h1>AMM learning space</h1><button id="install" class="quiet" type="button" hidden style="margin-bottom:8px">Installer l’application</button><div id="view" class="card" aria-live="polite"></div></main>
 <script>
 // Critères rédigés de mémoire : à vérifier avant de partager l'appli.
 const BIRDS = [
@@ -83,6 +89,18 @@ async function media(bird,kind){
 }
 
 function link(text,href){const a=el('a',text);a.href=href;a.target='_blank';a.rel='noopener';return a}
+function photo(url){const i=el('img');i.alt='Oiseau à reconnaître';i.src=url;return i}
+// Gros bouton rond : lecture ou pause
+let audio;
+function player(url){
+  const a=audio=new Audio(url);
+  const b=btn('▶',()=>{a.paused?a.play().catch(()=>{}):a.pause()},'play');
+  b.setAttribute('aria-label','Écouter ou mettre en pause');
+  a.onplay=()=>b.textContent='❚❚';
+  a.onpause=a.onended=()=>b.textContent='▶';
+  a.play().catch(()=>{});
+  return b;
+}
 function creditLine(item){
   const p=el('p',item.credit+' ','muted');
   p.append(link('Licence',LICENSE_URL[item.license]));
@@ -91,6 +109,7 @@ function creditLine(item){
 }
 
 function home(){
+  audio&&audio.pause();
   const now=Date.now(), due=BIRDS.filter(b=>state(b).due<=now).length;
   const known=BIRDS.filter(b=>state(b).box>=3).length;
   view.replaceChildren(
@@ -108,6 +127,7 @@ function start(kind){
 }
 
 async function next(kind){
+  audio&&audio.pause();
   const bird=queue[done];
   if(!bird){
     view.replaceChildren(el('h2',`${good} / ${queue.length}`),btn('Retour',home,'main'));
@@ -121,12 +141,11 @@ async function next(kind){
       btn('Passer',()=>{queue.splice(done,1);next(kind)},'main'),btn('Retour',home));
     return;
   }
-  const stim=el(kind==='sound'?'audio':'img');
-  if(kind==='sound'){stim.controls=true;stim.autoplay=true}else stim.alt='Oiseau à reconnaître';
-  stim.src=item.url;
-  view.replaceChildren(el('p',`${done+1} / ${queue.length}`,'muted'),stim,creditLine(item));
+  view.replaceChildren(el('p',`${done+1} / ${queue.length}`,'muted'),
+    kind==='sound'?player(item.url):photo(item.url),
+    el('p',kind==='sound'?'Qui chante ?':'Qui est-ce ?','q'),creditLine(item));
   if(state(bird).box===0) choose(bird,kind); else write(bird,kind);
-  view.append(btn('Arrêter',home));
+  view.append(btn('Arrêter',home,'quiet'));
 }
 
 function choose(bird,kind){
