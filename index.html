@@ -156,48 +156,82 @@ function creditLine(item){
   return p;
 }
 
+// Étoiles de maîtrise (0 à 4). Une erreur n'en retire pas.
+const stars=b=>state(b).stars??Math.min(state(b).box,4);
+const starText=n=>'★'.repeat(n)+'☆'.repeat(4-n);
+const PER_LEVEL=10;
+const LEVELS=Array.from({length:Math.ceil(BIRDS.length/PER_LEVEL)},(_,i)=>BIRDS.slice(i*PER_LEVEL,(i+1)*PER_LEVEL));
+// Niveau conseillé : le premier où moins de 8 oiseaux sur 10 ont 2 étoiles
+const advised=()=>{const i=LEVELS.findIndex(l=>l.filter(b=>stars(b)>=2).length<l.length*.8);return i<0?LEVELS.length-1:i};
+const total=l=>`★ ${l.reduce((n,b)=>n+stars(b),0)} / ${l.length*4}`;
+// Espèces qu'on peut confondre (choix de Claude, à corriger au besoin)
+const ALIKE=[
+ ['Periparus ater','Lophophanes cristatus','Parus major','Cyanistes caeruleus','Sitta europaea'],
+ ['Turdus merula','Corvus corone','Dryocopus martius','Phoenicurus ochruros','Nucifraga caryocatactes'],
+ ['Phylloscopus collybita','Nannus troglodytes','Sylvia atricapilla','Passer domesticus'],
+ ['Erithacus rubecula','Fringilla coelebs','Phoenicurus ochruros','Passer domesticus','Turdus philomelos'],
+ ['Pica pica','Garrulus glandarius','Nucifraga caryocatactes','Corvus corone','Dendrocopos major','Dryocopus martius']
+];
+// Vues demandées selon les étoiles : profil, puis face, puis profil ou face, puis dos
+const VIEWS=[['profil'],['face'],['profil','face'],['dos'],['dos']];
+
 function home(){
   audio&&audio.pause();view.classList.remove('done');
-  const now=Date.now(), due=BIRDS.filter(b=>state(b).due<=now).length;
-  const known=BIRDS.filter(b=>state(b).box>=3).length;
+  const now=Date.now(), due=BIRDS.filter(b=>state(b).due<=now).length, tip=advised();
   view.replaceChildren(
-    el('p',`${due} espèce(s) à revoir. ${known} sur ${BIRDS.length} bien connue(s).`),
-    btn('Réviser par le son',()=>start('sound'),'main'),
-    btn('Réviser par la photo',()=>start('photo'),'main'),
-    el('p','Une espèce nouvelle : tu choisis. Une espèce déjà réussie : tu écris.','muted'));
+    el('p',`${total(BIRDS)} · ${due} espèce(s) à revoir`),
+    ...LEVELS.map((l,i)=>btn(`Niveau ${i+1} · ${total(l)}${i===tip?' · conseillé':''}`,()=>level(i),i===tip?'main':'')));
 }
 
-function start(kind){
-  const now=Date.now();
-  const due=shuffle(BIRDS.filter(b=>state(b).due<=now));
-  const rest=BIRDS.filter(b=>state(b).due>now).sort((a,b)=>state(a).due-state(b).due);
-  queue=due.concat(rest).slice(0,SIZE); done=0; good=0; next(kind);
+function level(i){
+  view.classList.remove('done');
+  view.replaceChildren(
+    el('h2',`Niveau ${i+1}`),
+    el('p',`${LEVELS[i].length} oiseaux · ${total(LEVELS[i])}`),
+    btn('Réviser par la photo',()=>start('photo',i),'main'),
+    btn('Réviser par le son',()=>start('sound',i),'main'),
+    el('p','Étoiles 1 et 2 : tu choisis. Étoiles 3 et 4 : tu écris.','muted'),
+    btn('Retour',home,'quiet'));
+}
+
+function start(kind,i){
+  const now=Date.now(), birds=LEVELS[i];
+  const due=shuffle(birds.filter(b=>state(b).due<=now));
+  const rest=birds.filter(b=>state(b).due>now).sort((a,b)=>state(a).due-state(b).due);
+  queue=due.concat(rest); done=0; good=0; next(kind);
 }
 
 async function next(kind){
   audio&&audio.pause();view.classList.remove('done');
   const bird=queue[done];
   if(!bird){
-    view.replaceChildren(el('h2',`${good} / ${queue.length}`),btn('Retour',home,'main'));
+    view.replaceChildren(el('h2',`${good} / ${queue.length}`),el('p',total(queue)),btn('Retour aux niveaux',home,'main'));
     return;
   }
   view.replaceChildren(el('p','Chargement…','muted'));
   let item;
-  try{const list=await media(bird,kind);item=list[Math.floor(Math.random()*list.length)];}catch{}
+  try{
+    let list=await media(bird,kind);
+    if(kind==='photo'){const seen=list.filter(m=>VIEWS[stars(bird)].includes(m.view));if(seen.length) list=seen}
+    item=list[Math.floor(Math.random()*list.length)];
+  }catch{}
   if(!item){
     view.replaceChildren(el('p','Impossible de charger ce média (réseau ou source indisponible).'),
       btn('Passer',()=>{queue.splice(done,1);next(kind)},'main'),btn('Retour',home));
     return;
   }
-  view.replaceChildren(el('p',`${done+1} / ${queue.length}`,'muted'),
+  view.replaceChildren(el('p',`${done+1} / ${queue.length} · ${starText(stars(bird))}`,'muted'),
     kind==='sound'?player(item.url):photo(item.url),
     el('p',kind==='sound'?'Qui chante ?':'Qui est-ce ?','q'),creditLine(item));
-  if(state(bird).box===0) choose(bird,kind); else write(bird,kind);
+  if(stars(bird)<2) choose(bird,kind); else write(bird,kind);
   view.append(btn('Arrêter',home,'quiet stop'),reportButton(bird,kind,item));
 }
 
 function choose(bird,kind){
-  const opts=shuffle([bird,...shuffle(BIRDS.filter(b=>b!==bird)).slice(0,3)]);
+  const near=b=>ALIKE.some(g=>g.includes(bird.latin)&&g.includes(b.latin));
+  const others=shuffle(BIRDS.filter(b=>b!==bird));
+  if(stars(bird)===1) others.sort((a,b)=>near(b)-near(a));
+  const opts=shuffle([bird,...others.slice(0,3)]);
   const buttons=opts.map(o=>btn(o.name,()=>{
     buttons.forEach((b,i)=>{b.disabled=true;if(opts[i]===bird)b.classList.add('ok')});
     if(o!==bird) buttons[opts.indexOf(o)].classList.add('bad');
@@ -253,12 +287,12 @@ function reportButton(bird,kind,item){
 function answer(bird,kind,ok){
   const box=ok?Math.min(state(bird).box+1,5):0;
   const days=[0,1,3,7,14,30][box];
-  progress[bird.latin]={box,due:Date.now()+days*864e5};save('progress',progress);
+  progress[bird.latin]={box,due:Date.now()+days*864e5,stars:Math.min(stars(bird)+(ok?1:0),4)};save('progress',progress);
   if(ok)good++;
   const report=view.querySelector('.report');
   view.querySelector('.stop')?.remove();
   const nextBtn=btn('Suivant',()=>{done++;next(kind);scrollTo(0,0)},'main next');
-  view.append(el('p',ok?'Juste':'Pas encore',ok?'ok-t':'bad-t'),names(bird),el('p',bird.clue),nextBtn,report);
+  view.append(el('p',`${ok?'Juste':'Pas encore'} ${starText(stars(bird))}`,ok?'ok-t':'bad-t'),names(bird),el('p',bird.clue),nextBtn,report);
   view.classList.add('done');scrollTo(0,0);
 }
 
